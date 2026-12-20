@@ -28,3 +28,12 @@ use the editor.
   own key and store it in Secrets.
 - **Secrets.** Lovable manages them. Do not put secret values in the repo.
 <!-- LOVABLE:END -->
+
+## Study AI project rules
+
+- Stack is TanStack Start + Lovable Cloud (Postgres) + `@lovable.dev/ai-gateway`, replacing the brief's Next.js/Prisma/Anthropic SDK. Why: the platform's supported stack; owner approved.
+- Each AI role has its own prompt file in `src/lib/ai/prompts/`; the AI is called only through `runAiText` in `src/lib/ai/client.server.ts`, always streamed and with `max_tokens`. Why: roles stay separate and cost stays bounded.
+- Every structured AI reply is validated with a zod schema in `src/lib/ai/schemas.ts` before use or storage. Why: brief requirement.
+- Teaching and report logic take a `StudyStore` (`src/lib/study/types.ts`); the app passes `CloudStudyStore`, tests pass the in-memory store in `src/test/`. Why: logic is testable with the AI SDK mocked and no database.
+- Never log message or transcript text on the server. Why: privacy requirement.
+- Tunable limits and model names live in `src/lib/study/config.ts`. Why: one place to change cost settings.
