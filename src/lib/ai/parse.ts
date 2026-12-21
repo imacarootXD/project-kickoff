@@ -1,5 +1,9 @@
 import type { z } from "zod";
 import {
+  examAnswersSchema,
+  examMarksSchema,
+  examQuestionsSchema,
+  liveCheckSchema,
   reportSchema,
   studentResponseSchema,
   type ReportContent,
@@ -35,6 +39,11 @@ export function parseStudentResponse(text: string): ParseResult<StudentResponse>
 export function parseReport(text: string): ParseResult<ReportContent> {
   return parseWith(reportSchema, text);
 }
+
+export const parseLiveCheck = (text: string) => parseWith(liveCheckSchema, text);
+export const parseExamQuestions = (text: string) => parseWith(examQuestionsSchema, text);
+export const parseExamAnswers = (text: string) => parseWith(examAnswersSchema, text);
+export const parseExamMarks = (text: string) => parseWith(examMarksSchema, text);
 
 const ESCAPES: Record<string, string> = {
   n: "\n",

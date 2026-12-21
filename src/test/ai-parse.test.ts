@@ -12,13 +12,13 @@ const validStudent = {
 describe("AI student reply parsing", () => {
   it("accepts a valid reply", () => {
     const result = parseStudentResponse(JSON.stringify(validStudent));
-    expect(result).toEqual({ ok: true, data: validStudent });
+    expect(result).toEqual({ ok: true, data: { ...validStudent, whiteboardSeen: null } });
   });
 
   it("accepts a reply wrapped in code fences, with no coach note", () => {
     const text = '```json\n{"reply":"Why?","confusion":1,"conceptsMentioned":[]}\n```';
     const result = parseStudentResponse(text);
-    expect(result.ok && result.data).toEqual({ reply: "Why?", confusion: 1, conceptsMentioned: [], coachNote: null });
+    expect(result.ok && result.data).toEqual({ reply: "Why?", confusion: 1, conceptsMentioned: [], coachNote: null, whiteboardSeen: null });
   });
 
   it.each([
@@ -63,7 +63,7 @@ describe("Evaluator report parsing", () => {
     if (!result.ok) throw new Error("Fixture invalid");
     const checked = verifyReportEvidence(result.data, [{
       id: "1", sessionId: "1", role: "teacher", content: "The particles spread out across the room.",
-      confusion: null, conceptsMentioned: [], coachNote: null, createdAt: "2026-12-20",
+      confusion: null, conceptsMentioned: [], coachNote: null, whiteboardNote: null, createdAt: "2026-12-20",
     }]);
     expect(checked.concepts[0]?.evidence).toBe("particles spread out");
     expect(checked.misconceptions[0]?.quote).toBe("");

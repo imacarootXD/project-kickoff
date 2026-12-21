@@ -1,12 +1,15 @@
-import type { ReportContent } from "@/lib/ai/schemas";
+import type { ExamContent, ReportContent } from "@/lib/ai/schemas";
 import { toKey } from "@/lib/study/config";
 import type {
   KnownBelief,
+  LiveAlert,
   NewBeliefInput,
   NewMessageInput,
   NewSessionInput,
   Persona,
+  SessionNote,
   SessionPatch,
+  StoredExam,
   StoredReport,
   StudyMessage,
   StudySession,
@@ -21,6 +24,9 @@ export class MemoryStudyStore implements StudyStore {
   concepts: { id: string; label: string; subjectKey: string; labelKey: string }[] = [];
   beliefs: (NewBeliefInput & { at: number })[] = [];
   links: { fromId: string; toId: string; sessionId: string; strength: number }[] = [];
+  notes: SessionNote[] = [];
+  alerts: LiveAlert[] = [];
+  exams: StoredExam[] = [];
   private n = 0;
   private id = () => `id-${(this.n += 1)}`;
 
@@ -33,6 +39,8 @@ export class MemoryStudyStore implements StudyStore {
       subject: input.subject,
       subjectKey: toKey(input.subject),
       yearGroup: input.yearGroup,
+      personality: input.personality ?? "curious",
+      priorKnowledge: input.priorKnowledge ?? "little",
       status: "active",
       summary: "",
       summarisedCount: 0,
@@ -62,6 +70,9 @@ export class MemoryStudyStore implements StudyStore {
     this.reports = this.reports.filter((r) => r.sessionId !== id);
     this.beliefs = this.beliefs.filter((b) => b.sessionId !== id);
     this.links = this.links.filter((l) => l.sessionId !== id);
+    this.notes = this.notes.filter((n) => n.sessionId !== id);
+    this.alerts = this.alerts.filter((a) => a.sessionId !== id);
+    this.exams = this.exams.filter((e) => e.sessionId !== id);
   }
   async getPersona(id: string): Promise<Persona | null> {
     return { id, name: "Curious Year 10 student", description: "Curious.", priorKnowledge: "Little." };
@@ -78,6 +89,7 @@ export class MemoryStudyStore implements StudyStore {
       confusion: input.confusion ?? null,
       conceptsMentioned: input.conceptsMentioned ?? [],
       coachNote: input.coachNote ?? null,
+      whiteboardNote: input.whiteboardNote ?? null,
       createdAt: new Date().toISOString(),
     };
     this.messages.push(message);
@@ -143,6 +155,37 @@ export class MemoryStudyStore implements StudyStore {
   }
   async getReport(sessionId: string) {
     return this.reports.find((r) => r.sessionId === sessionId) ?? null;
+  }
+  async setWhiteboardNote(messageId: string, note: string) {
+    const m = this.messages.find((x) => x.id === messageId);
+    if (m) m.whiteboardNote = note;
+  }
+  async listNotes(sessionId: string) {
+    return this.notes.filter((n) => n.sessionId === sessionId);
+  }
+  async addNote(sessionId: string, input: { name: string; content: string }): Promise<SessionNote> {
+    const note = { id: this.id(), sessionId, ...input, charCount: input.content.length, createdAt: new Date().toISOString() };
+    this.notes.push(note);
+    return note;
+  }
+  async deleteNote(noteId: string) {
+    this.notes = this.notes.filter((n) => n.id !== noteId);
+  }
+  async addAlerts(sessionId: string, alerts: { description: string; confidence: number; quote: string }[]) {
+    const saved = alerts.map((a) => ({ id: this.id(), sessionId, ...a, createdAt: new Date().toISOString() }));
+    this.alerts.push(...saved);
+    return saved;
+  }
+  async listAlerts(sessionId: string) {
+    return this.alerts.filter((a) => a.sessionId === sessionId);
+  }
+  async getExam(sessionId: string) {
+    return this.exams.find((e) => e.sessionId === sessionId) ?? null;
+  }
+  async saveExam(sessionId: string, content: ExamContent, score: number): Promise<StoredExam> {
+    const exam = { sessionId, content, score, createdAt: new Date().toISOString() };
+    this.exams.push(exam);
+    return exam;
   }
 }
 

@@ -1,39 +1,52 @@
-import { describeAiError, runAiText } from "@/lib/ai/client.server";
+import { describeAiError, runAiText, type AiMessage } from "@/lib/ai/client.server";
 import { extractPartialReply, parseStudentResponse } from "@/lib/ai/parse";
 import { buildStudentPrompt } from "@/lib/ai/prompts/student";
 import { buildSummariserInput, SUMMARISER_SYSTEM } from "@/lib/ai/prompts/summariser";
+import { messageText } from "@/lib/ai/prompts/transcript";
+import { runLiveCheck } from "./check.server";
 import {
+  LIVE_CHECK_EVERY_TURNS,
   MAX_TURNS_PER_SESSION,
+  MAX_WHITEBOARDS_PER_SESSION,
   RECENT_MESSAGES_KEPT,
   STUDENT_MAX_TOKENS,
   STUDENT_MODEL,
   SUMMARISE_AFTER_MESSAGES,
   SUMMARY_MAX_TOKENS,
 } from "./config";
-import type { StudyMessage, StudySession, StudyStore } from "./types";
+import type { LiveAlert, StudyMessage, StudySession, StudyStore } from "./types";
 
 export type TurnEvent =
   | { type: "saved"; message: StudyMessage }
   | { type: "delta"; text: string }
   | { type: "reset" }
   | { type: "done"; message: StudyMessage; session: StudySession }
+  /** What the student saw on the whiteboard shown with a teacher message. */
+  | { type: "whiteboard"; messageId: string; note: string }
+  /** Possible mistakes from the live checker (never from the student). */
+  | { type: "alerts"; alerts: LiveAlert[] }
+  /** Final figures once the background work for the turn is finished. */
+  | { type: "session"; session: StudySession }
   | { type: "error"; message: string; canRetry: boolean };
 
 export interface TurnInput {
   sessionId: string;
   /** The teacher's new message. Leave out to retry the reply to the last saved message. */
   content?: string;
+  /** Whiteboard picture as base64 PNG data. Sent to the AI once and never stored. */
+  whiteboard?: string;
 }
 
 /** Turns stored messages into the alternating user/assistant list the AI expects. */
-export function toAiMessages(messages: StudyMessage[]): { role: "user" | "assistant"; content: string }[] {
+export function toAiMessages(messages: StudyMessage[], imageAttached = false): { role: "user" | "assistant"; content: string }[] {
   const out: { role: "user" | "assistant"; content: string }[] = [];
-  for (const m of messages) {
+  messages.forEach((m, i) => {
     const role = m.role === "teacher" ? "user" : "assistant";
+    const text = messageText(m, "student", imageAttached && i === messages.length - 1);
     const last = out.at(-1);
-    if (last && last.role === role) last.content += `\n\n${m.content}`;
-    else if (out.length > 0 || role === "user") out.push({ role, content: m.content });
-  }
+    if (last && last.role === role) last.content += `\n\n${text}`;
+    else if (out.length > 0 || role === "user") out.push({ role, content: text });
+  });
   return out;
 }
 
@@ -63,8 +76,19 @@ export async function runTurn(
         canRetry: false,
       });
     }
+    if (input.whiteboard && messages.filter((m) => m.whiteboardNote !== null).length >= MAX_WHITEBOARDS_PER_SESSION) {
+      return emit({
+        type: "error",
+        message: `The whiteboard can be shown ${MAX_WHITEBOARDS_PER_SESSION} times in one session, and you have used them all. You can still describe it in words.`,
+        canRetry: false,
+      });
+    }
     // Save first, so a refresh or an AI failure never loses what was typed.
-    const saved = await store.addMessage(session.id, { role: "teacher", content: input.content });
+    const saved = await store.addMessage(session.id, {
+      role: "teacher",
+      content: input.content,
+      whiteboardNote: input.whiteboard ? "" : null,
+    });
     turnCount += 1;
     await store.updateSession(session.id, { turnCount });
     messages = [...messages, saved];
@@ -77,11 +101,33 @@ export async function runTurn(
   if (!persona) return emit({ type: "error", message: "The student could not be loaded.", canRetry: true });
   const beliefs = await store.listBeliefs(session.subjectKey, session.topicKey);
 
+  // The picture goes with the teacher's latest message only, and only if that message showed the board.
+  const boardMessage = messages.at(-1);
+  const image = input.whiteboard && boardMessage?.whiteboardNote === "" ? input.whiteboard : undefined;
+
   const system = buildStudentPrompt({ persona, session, beliefs });
-  const aiMessages = toAiMessages(messages.slice(session.summarisedCount));
+  const aiMessages: AiMessage[] = toAiMessages(messages.slice(session.summarisedCount), image !== undefined);
+  const lastAi = aiMessages.at(-1);
+  if (image !== undefined && lastAi && typeof lastAi.content === "string") {
+    lastAi.content = [
+      { type: "image", source: { type: "base64", media_type: "image/png", data: image } },
+      { type: "text", text: lastAi.content },
+    ];
+  }
 
   let inputTokens = session.inputTokens;
   let outputTokens = session.outputTokens;
+
+  // The live check covers new teacher messages only, so a retry never repeats it.
+  const checkDue = input.content !== undefined && turnCount % LIVE_CHECK_EVERY_TURNS === 0;
+  const liveCheck = async () => {
+    if (!checkDue) return;
+    const result = await runLiveCheck(store, session, messages);
+    inputTokens += result.inputTokens;
+    outputTokens += result.outputTokens;
+    if (result.inputTokens || result.outputTokens) await store.updateSession(session.id, { inputTokens, outputTokens });
+    if (result.alerts.length) emit({ type: "alerts", alerts: result.alerts });
+  };
   let parsed: ReturnType<typeof parseStudentResponse> | undefined;
 
   try {
@@ -110,11 +156,13 @@ export async function runTurn(
     }
   } catch (error) {
     await store.updateSession(session.id, { inputTokens, outputTokens });
+    await liveCheck();
     return emit({ type: "error", message: describeAiError(error), canRetry: true });
   }
 
   await store.updateSession(session.id, { inputTokens, outputTokens });
   if (!parsed?.ok) {
+    await liveCheck();
     return emit({
       type: "error",
       message: "The student's reply did not come through properly. Your message is saved. Please try again.",
@@ -129,10 +177,19 @@ export async function runTurn(
     conceptsMentioned: parsed.data.conceptsMentioned,
     coachNote: parsed.data.coachNote,
   });
-  messages = [...messages, reply];
+  if (image !== undefined && boardMessage) {
+    const note = parsed.data.whiteboardSeen ?? "A drawing. The student gave no description of it.";
+    await store.setWhiteboardNote(boardMessage.id, note);
+    boardMessage.whiteboardNote = note;
+    emit({ type: "whiteboard", messageId: boardMessage.id, note });
+  }
 
   let current: StudySession = { ...session, turnCount, inputTokens, outputTokens };
   emit({ type: "done", message: reply, session: current });
+
+  await liveCheck();
+  current = { ...current, inputTokens, outputTokens };
+  messages = [...messages, reply];
 
   // Keep the cost down: fold older turns into a short summary instead of resending them.
   try {
@@ -140,6 +197,7 @@ export async function runTurn(
   } catch {
     // Not essential. The next turn will try again.
   }
+  emit({ type: "session", session: current });
 }
 
 export async function summariseOlderTurns(

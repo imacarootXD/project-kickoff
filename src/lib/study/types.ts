@@ -1,4 +1,5 @@
-import type { BeliefStatus, ReportContent } from "@/lib/ai/schemas";
+import type { BeliefStatus, ExamContent, ReportContent } from "@/lib/ai/schemas";
+import type { PersonalityKey, PriorKnowledgeKey } from "./config";
 
 export type SessionStatus = "active" | "finished";
 export type MessageRole = "teacher" | "student";
@@ -18,6 +19,8 @@ export interface StudySession {
   subject: string;
   subjectKey: string;
   yearGroup: string;
+  personality: PersonalityKey;
+  priorKnowledge: PriorKnowledgeKey;
   status: SessionStatus;
   summary: string;
   summarisedCount: number;
@@ -36,6 +39,36 @@ export interface StudyMessage {
   confusion: number | null;
   conceptsMentioned: string[];
   coachNote: string | null;
+  /** null: no whiteboard shown. Otherwise the student's description of the board ("" until it replies). */
+  whiteboardNote: string | null;
+  createdAt: string;
+}
+
+/** Text taken from a document the user uploaded. The file itself is not kept. */
+export interface SessionNote {
+  id: string;
+  sessionId: string;
+  name: string;
+  content: string;
+  charCount: number;
+  createdAt: string;
+}
+
+/** A possible mistake flagged by the live checker while teaching. */
+export interface LiveAlert {
+  id: string;
+  sessionId: string;
+  description: string;
+  confidence: number;
+  quote: string;
+  createdAt: string;
+}
+
+export interface StoredExam {
+  sessionId: string;
+  content: ExamContent;
+  /** 0 to 1. */
+  score: number;
   createdAt: string;
 }
 
@@ -57,6 +90,8 @@ export interface NewSessionInput {
   topic: string;
   subject: string;
   yearGroup: string;
+  personality?: PersonalityKey;
+  priorKnowledge?: PriorKnowledgeKey;
 }
 
 export type SessionPatch = Partial<
@@ -72,6 +107,7 @@ export interface NewMessageInput {
   confusion?: number | null;
   conceptsMentioned?: string[];
   coachNote?: string | null;
+  whiteboardNote?: string | null;
 }
 
 export interface NewBeliefInput {
@@ -110,4 +146,16 @@ export interface StudyStore {
   saveReport(sessionId: string, content: ReportContent): Promise<StoredReport>;
   completeSession(session: StudySession, content: ReportContent): Promise<StoredReport>;
   getReport(sessionId: string): Promise<StoredReport | null>;
+
+  setWhiteboardNote(messageId: string, note: string): Promise<void>;
+
+  listNotes(sessionId: string): Promise<SessionNote[]>;
+  addNote(sessionId: string, input: { name: string; content: string }): Promise<SessionNote>;
+  deleteNote(noteId: string): Promise<void>;
+
+  addAlerts(sessionId: string, alerts: { description: string; confidence: number; quote: string }[]): Promise<LiveAlert[]>;
+  listAlerts(sessionId: string): Promise<LiveAlert[]>;
+
+  getExam(sessionId: string): Promise<StoredExam | null>;
+  saveExam(sessionId: string, content: ExamContent, score: number): Promise<StoredExam>;
 }

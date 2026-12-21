@@ -9,7 +9,8 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { YEAR_GROUPS } from "@/lib/study/config";
+import { YEAR_GROUPS, type PersonalityKey, type PriorKnowledgeKey } from "@/lib/study/config";
+import { PERSONALITIES, PRIOR_KNOWLEDGE } from "@/lib/study/personas";
 import { profileQuery, sessionsQuery } from "@/lib/study/queries";
 import { createSessionFn, updateProfileFn } from "@/lib/study/sessions.functions";
 
@@ -75,9 +76,11 @@ function Home() {
   const [topic, setTopic] = useState("");
   const [subject, setSubject] = useState("");
   const [yearGroup, setYearGroup] = useState<(typeof YEAR_GROUPS)[number]>("Year 10");
+  const [personality, setPersonality] = useState<PersonalityKey>("curious");
+  const [priorKnowledge, setPriorKnowledge] = useState<PriorKnowledgeKey>("little");
 
   const starting = useMutation({
-    mutationFn: () => create({ data: { topic, subject, yearGroup } }),
+    mutationFn: () => create({ data: { topic, subject, yearGroup, personality, priorKnowledge } }),
     onSuccess: (session) => navigate({ to: "/sessions/$sessionId", params: { sessionId: session.id } }),
     onError: () => toast.error("The session could not be started. Please try again."),
   });
@@ -101,9 +104,9 @@ function Home() {
           Start a new session
         </h2>
         <p className="mt-1 text-muted-foreground">
-          You will be teaching a curious Year 10 student who knows very little about the topic.
+          Choose what you will teach and what kind of student you want to practise with.
         </p>
-        <form onSubmit={submit} className="mt-5 grid gap-4 md:grid-cols-[minmax(0,2fr)_minmax(0,1.3fr)_minmax(0,1fr)_auto] md:items-end">
+        <form onSubmit={submit} className="mt-5 grid gap-4 sm:grid-cols-2 lg:grid-cols-3 lg:items-start">
           <div className="space-y-1.5">
             <Label htmlFor="topic">Topic</Label>
             <Input id="topic" required minLength={2} maxLength={120} placeholder="e.g. Osmosis" value={topic} onChange={(e) => setTopic(e.target.value)} className="h-11 border-input" />
@@ -127,7 +130,43 @@ function Home() {
               </SelectContent>
             </Select>
           </div>
-          <Button type="submit" disabled={starting.isPending} className="h-11">
+          <div className="space-y-1.5">
+            <Label htmlFor="personality">Student’s personality</Label>
+            <Select value={personality} onValueChange={(v) => setPersonality(v as PersonalityKey)}>
+              <SelectTrigger id="personality" aria-describedby="personality-hint" className="h-11 w-full border-input">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {Object.entries(PERSONALITIES).map(([key, p]) => (
+                  <SelectItem key={key} value={key}>
+                    {p.label}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            <p id="personality-hint" className="text-sm text-muted-foreground">
+              {PERSONALITIES[personality].hint}
+            </p>
+          </div>
+          <div className="space-y-1.5">
+            <Label htmlFor="prior-knowledge">What the student already knows</Label>
+            <Select value={priorKnowledge} onValueChange={(v) => setPriorKnowledge(v as PriorKnowledgeKey)}>
+              <SelectTrigger id="prior-knowledge" aria-describedby="prior-hint" className="h-11 w-full border-input">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {Object.entries(PRIOR_KNOWLEDGE).map(([key, p]) => (
+                  <SelectItem key={key} value={key}>
+                    {p.label}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            <p id="prior-hint" className="text-sm text-muted-foreground">
+              {PRIOR_KNOWLEDGE[priorKnowledge].hint}
+            </p>
+          </div>
+          <Button type="submit" disabled={starting.isPending} className="h-11 self-end lg:mt-[1.625rem] lg:self-start">
             {starting.isPending ? "Starting…" : "Start teaching"}
           </Button>
         </form>

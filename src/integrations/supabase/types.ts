@@ -156,6 +156,81 @@ export type Database = {
         }
         Relationships: []
       }
+      exams: {
+        Row: {
+          content: NonNullable<Json>
+          created_at: string
+          id: string
+          score: number
+          session_id: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          content: NonNullable<Json>
+          created_at?: string
+          id?: string
+          score: number
+          session_id: string
+          user_id?: string
+        }
+        Update: {
+          content?: NonNullable<Json>
+          created_at?: string
+          id?: string
+          score?: number
+          session_id?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "exams_session_id_fkey"
+            columns: ["session_id"]
+            isOneToOne: true
+            referencedRelation: "sessions"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      live_alerts: {
+        Row: {
+          confidence: number
+          created_at: string
+          description: string
+          id: string
+          quote: string
+          session_id: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          confidence: number
+          created_at?: string
+          description: string
+          id?: string
+          quote: string
+          session_id: string
+          user_id?: string
+        }
+        Update: {
+          confidence?: number
+          created_at?: string
+          description?: string
+          id?: string
+          quote?: string
+          session_id?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "live_alerts_session_id_fkey"
+            columns: ["session_id"]
+            isOneToOne: false
+            referencedRelation: "sessions"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       messages: {
         Row: {
           coach_note: string | null
@@ -167,6 +242,7 @@ export type Database = {
           role: string
           session_id: string
           user_id: string
+          whiteboard_note: string | null
         }
         ComputedFields: never
         Insert: {
@@ -179,6 +255,7 @@ export type Database = {
           role: string
           session_id: string
           user_id?: string
+          whiteboard_note?: string | null
         }
         Update: {
           coach_note?: string | null
@@ -190,6 +267,7 @@ export type Database = {
           role?: string
           session_id?: string
           user_id?: string
+          whiteboard_note?: string | null
         }
         Relationships: [
           {
@@ -256,6 +334,45 @@ export type Database = {
           },
         ]
       }
+      session_notes: {
+        Row: {
+          char_count: number
+          content: string
+          created_at: string
+          id: string
+          name: string
+          session_id: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          char_count?: number
+          content: string
+          created_at?: string
+          id?: string
+          name: string
+          session_id: string
+          user_id?: string
+        }
+        Update: {
+          char_count?: number
+          content?: string
+          created_at?: string
+          id?: string
+          name?: string
+          session_id?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "session_notes_session_id_fkey"
+            columns: ["session_id"]
+            isOneToOne: false
+            referencedRelation: "sessions"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       sessions: {
         Row: {
           created_at: string
@@ -264,6 +381,8 @@ export type Database = {
           input_tokens: number
           output_tokens: number
           persona_id: string
+          personality: string
+          prior_knowledge: string
           status: string
           subject: string
           subject_key: string
@@ -284,6 +403,8 @@ export type Database = {
           input_tokens?: number
           output_tokens?: number
           persona_id?: string
+          personality?: string
+          prior_knowledge?: string
           status?: string
           subject: string
           subject_key: string
@@ -303,6 +424,8 @@ export type Database = {
           input_tokens?: number
           output_tokens?: number
           persona_id?: string
+          personality?: string
+          prior_knowledge?: string
           status?: string
           subject?: string
           subject_key?: string
@@ -358,7 +481,20 @@ export type Database = {
       }
     }
     Views: {
-      [_ in never]: never
+      topic_progress: {
+        Row: {
+          finished_count: number | null
+          last_session_at: string | null
+          session_count: number | null
+          subject: string | null
+          subject_key: string | null
+          topic: string | null
+          topic_key: string | null
+          user_id: string | null
+        }
+        ComputedFields: never
+        Relationships: []
+      }
     }
     Functions: {
       complete_study_session: {

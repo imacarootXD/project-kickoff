@@ -57,7 +57,7 @@ describe("Teaching turn: save and restore", () => {
 
     const streamed = events.flatMap((e) => (e.type === "delta" ? [e.text] : [])).join("");
     expect(streamed).toBe("So particles move from crowded places to emptier ones?");
-    expect(events.at(-1)?.type).toBe("done");
+    expect(events.map((e) => e.type).slice(-2)).toEqual(["done", "session"]);
 
     // Reopening the session restores everything.
     const restored = await store.listMessages(sessionId);
@@ -78,7 +78,7 @@ describe("Teaching turn: save and restore", () => {
 
     reply(studentJson);
     const retry = await teach(store, sessionId);
-    expect(retry.at(-1)?.type).toBe("done");
+    expect(retry.some((e) => e.type === "done")).toBe(true);
     expect((await store.listMessages(sessionId)).map((m) => m.role)).toEqual(["teacher", "student"]);
     expect((await store.getSession(sessionId))?.turnCount).toBe(1);
   });
@@ -86,7 +86,7 @@ describe("Teaching turn: save and restore", () => {
   it("retries once on a malformed reply, then reports a clear error", async () => {
     reply("I'm not sure what you mean");
     reply(studentJson);
-    expect((await teach(store, sessionId, "First point.")).at(-1)?.type).toBe("done");
+    expect((await teach(store, sessionId, "First point.")).some((e) => e.type === "done")).toBe(true);
     expect(ai).toHaveBeenCalledTimes(2);
 
     reply("nope");

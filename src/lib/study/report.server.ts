@@ -2,7 +2,8 @@ import { describeAiError, runAiText } from "@/lib/ai/client.server";
 import { verifyReportEvidence } from "@/lib/ai/evidence";
 import { parseReport } from "@/lib/ai/parse";
 import { buildEvaluatorInput, EVALUATOR_SYSTEM } from "@/lib/ai/prompts/evaluator";
-import { EVALUATOR_MAX_TOKENS, EVALUATOR_MODEL } from "./config";
+import { joinNotes } from "./check.server";
+import { EVALUATOR_MAX_TOKENS, EVALUATOR_MODEL, MAX_NOTE_CHARS, MAX_NOTES_PER_SESSION } from "./config";
 import type { StoredReport, StudyStore } from "./types";
 
 export type FinishResult = { ok: true; report: StoredReport } | { ok: false; error: string };
@@ -24,7 +25,9 @@ export async function finishSession(store: StudyStore, sessionId: string): Promi
   }
 
   const priorBeliefs = await store.listBeliefs(session.subjectKey, session.topicKey);
-  const userInput = buildEvaluatorInput({ session, messages, priorBeliefs });
+  // The user's uploaded notes are the evaluator's reference.
+  const notes = joinNotes(await store.listNotes(sessionId), MAX_NOTE_CHARS * MAX_NOTES_PER_SESSION + 200);
+  const userInput = buildEvaluatorInput({ session, messages, priorBeliefs, notes });
 
   let inputTokens = session.inputTokens;
   let outputTokens = session.outputTokens;
@@ -54,7 +57,7 @@ export async function finishSession(store: StudyStore, sessionId: string): Promi
     };
   }
 
-  const content = verifyReportEvidence(parsed.data, messages);
+  const content = verifyReportEvidence(parsed.data, messages, notes);
   const report = await store.completeSession({ ...session, inputTokens, outputTokens }, content);
   return { ok: true, report };
 }

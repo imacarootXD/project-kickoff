@@ -1,14 +1,18 @@
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
-import { reportSchema, type BeliefStatus, type ReportContent } from "@/lib/ai/schemas";
+import { examContentSchema, reportSchema, type BeliefStatus, type ExamContent, type ReportContent } from "@/lib/ai/schemas";
 import type { Database, Tables } from "@/integrations/supabase/types";
-import { toKey } from "./config";
+import { PERSONALITY_KEYS, PRIOR_KNOWLEDGE_KEYS, toKey, type PersonalityKey, type PriorKnowledgeKey } from "./config";
+import type { ProgressBelief, TopicSummary } from "./progress";
 import type {
   KnownBelief,
+  LiveAlert,
   NewBeliefInput,
   NewMessageInput,
   NewSessionInput,
   Persona,
+  SessionNote,
   SessionPatch,
+  StoredExam,
   StoredReport,
   StudyMessage,
   StudySession,
@@ -26,6 +30,8 @@ function toSession(row: Tables<"sessions">): StudySession {
     subject: row.subject,
     subjectKey: row.subject_key,
     yearGroup: row.year_group,
+    personality: PERSONALITY_KEYS.find((k) => k === row.personality) ?? ("curious" satisfies PersonalityKey),
+    priorKnowledge: PRIOR_KNOWLEDGE_KEYS.find((k) => k === row.prior_knowledge) ?? ("little" satisfies PriorKnowledgeKey),
     status: row.status === "finished" ? "finished" : "active",
     summary: row.summary,
     summarisedCount: row.summarised_count,
@@ -46,8 +52,23 @@ function toMessage(row: Tables<"messages">): StudyMessage {
     confusion: row.confusion,
     conceptsMentioned: row.concepts_mentioned,
     coachNote: row.coach_note,
+    whiteboardNote: row.whiteboard_note,
     createdAt: row.created_at,
   };
+}
+
+function toNote(row: Tables<"session_notes">): SessionNote {
+  return { id: row.id, sessionId: row.session_id, name: row.name, content: row.content, charCount: row.char_count, createdAt: row.created_at };
+}
+
+function toAlert(row: Tables<"live_alerts">): LiveAlert {
+  return { id: row.id, sessionId: row.session_id, description: row.description, confidence: row.confidence, quote: row.quote, createdAt: row.created_at };
+}
+
+function toExam(row: Tables<"exams">): StoredExam | null {
+  const parsed = examContentSchema.safeParse(row.content);
+  if (!parsed.success) return null;
+  return { sessionId: row.session_id, content: parsed.data, score: row.score, createdAt: row.created_at };
 }
 
 function toReport(row: Tables<"reports">): StoredReport | null {
@@ -78,6 +99,8 @@ export class CloudStudyStore implements StudyStore {
         subject: input.subject,
         subject_key: toKey(input.subject),
         year_group: input.yearGroup,
+        ...(input.personality && { personality: input.personality }),
+        ...(input.priorKnowledge && { prior_knowledge: input.priorKnowledge }),
       })
       .select()
       .single();
@@ -164,6 +187,7 @@ export class CloudStudyStore implements StudyStore {
         confusion: input.confusion ?? null,
         concepts_mentioned: input.conceptsMentioned ?? [],
         coach_note: input.coachNote ?? null,
+        whiteboard_note: input.whiteboardNote ?? null,
       })
       .select()
       .single();
@@ -263,6 +287,141 @@ export class CloudStudyStore implements StudyStore {
     const { data, error } = await this.db.from("reports").select().eq("session_id", sessionId).maybeSingle();
     fail(error);
     return data ? toReport(data) : null;
+  }
+
+  async setWhiteboardNote(messageId: string, note: string): Promise<void> {
+    const { error } = await this.db.from("messages").update({ whiteboard_note: note }).eq("id", messageId);
+    fail(error);
+  }
+
+  async listNotes(sessionId: string): Promise<SessionNote[]> {
+    const { data, error } = await this.db
+      .from("session_notes")
+      .select()
+      .eq("session_id", sessionId)
+      .order("created_at")
+      .order("id")
+      .limit(20);
+    fail(error);
+    return (data ?? []).map(toNote);
+  }
+
+  async addNote(sessionId: string, input: { name: string; content: string }): Promise<SessionNote> {
+    const { data, error } = await this.db
+      .from("session_notes")
+      .insert({ session_id: sessionId, user_id: this.userId, name: input.name, content: input.content, char_count: input.content.length })
+      .select()
+      .single();
+    fail(error);
+    return toNote(data!);
+  }
+
+  async deleteNote(noteId: string): Promise<void> {
+    const { error } = await this.db.from("session_notes").delete().eq("id", noteId);
+    fail(error);
+  }
+
+  async addAlerts(sessionId: string, alerts: { description: string; confidence: number; quote: string }[]): Promise<LiveAlert[]> {
+    if (alerts.length === 0) return [];
+    const { data, error } = await this.db
+      .from("live_alerts")
+      .insert(alerts.map((a) => ({ ...a, session_id: sessionId, user_id: this.userId })))
+      .select();
+    fail(error);
+    return (data ?? []).map(toAlert);
+  }
+
+  async listAlerts(sessionId: string): Promise<LiveAlert[]> {
+    const { data, error } = await this.db
+      .from("live_alerts")
+      .select()
+      .eq("session_id", sessionId)
+      .order("created_at")
+      .order("id")
+      .limit(200);
+    fail(error);
+    return (data ?? []).map(toAlert);
+  }
+
+  async getExam(sessionId: string): Promise<StoredExam | null> {
+    const { data, error } = await this.db.from("exams").select().eq("session_id", sessionId).maybeSingle();
+    fail(error);
+    return data ? toExam(data) : null;
+  }
+
+  async saveExam(sessionId: string, content: ExamContent, score: number): Promise<StoredExam> {
+    const { data, error } = await this.db
+      .from("exams")
+      .insert({ session_id: sessionId, user_id: this.userId, content, score })
+      .select()
+      .single();
+    fail(error);
+    return { sessionId, content, score, createdAt: data!.created_at };
+  }
+
+  // ---- Progress page (read-only summaries) ----
+
+  /** One row per topic the user has taught, newest first. Counted in the database. */
+  async listTopics(): Promise<TopicSummary[]> {
+    const { data, error } = await this.db
+      .from("topic_progress")
+      .select()
+      .order("last_session_at", { ascending: false })
+      .order("topic_key")
+      .limit(200);
+    fail(error);
+    return (data ?? []).flatMap((r) =>
+      r.subject_key !== null && r.topic_key !== null
+        ? [{
+            subjectKey: r.subject_key,
+            topicKey: r.topic_key,
+            subject: r.subject ?? r.subject_key,
+            topic: r.topic ?? r.topic_key,
+            sessionCount: r.session_count ?? 0,
+            finishedCount: r.finished_count ?? 0,
+            lastSessionAt: r.last_session_at ?? "",
+          }]
+        : [],
+    );
+  }
+
+  /** The latest finished sessions on one topic (up to 30), oldest first, with their beliefs and exam scores. */
+  async topicHistory(subjectKey: string, topicKey: string): Promise<{
+    sessions: StudySession[];
+    beliefs: ProgressBelief[];
+    exams: { sessionId: string; score: number }[];
+  }> {
+    const { data: rows, error } = await this.db
+      .from("sessions")
+      .select()
+      .eq("subject_key", subjectKey)
+      .eq("topic_key", topicKey)
+      .eq("status", "finished")
+      .order("created_at", { ascending: false })
+      .order("id")
+      .limit(30);
+    fail(error);
+    const sessions = (rows ?? []).map(toSession).reverse();
+    const ids = sessions.map((s) => s.id);
+    if (ids.length === 0) return { sessions, beliefs: [], exams: [] };
+    const beliefs: ProgressBelief[] = [];
+    // Read in pages so a low row cap cannot cut the list short.
+    for (;;) {
+      const { data, error: beliefError } = await this.db
+        .from("beliefs")
+        .select("session_id, status, concepts(label)")
+        .in("session_id", ids)
+        .order("created_at")
+        .order("id")
+        .range(beliefs.length, beliefs.length + 499);
+      fail(beliefError);
+      if (!data?.length) break;
+      beliefs.push(...data.map((b) => ({ sessionId: b.session_id, conceptLabel: b.concepts?.label ?? "Concept", status: b.status as BeliefStatus })));
+      if (beliefs.length >= 3000) break;
+    }
+    const { data: examRows, error: examError } = await this.db.from("exams").select("session_id, score").in("session_id", ids);
+    fail(examError);
+    return { sessions, beliefs, exams: (examRows ?? []).map((e) => ({ sessionId: e.session_id, score: e.score })) };
   }
 }
 

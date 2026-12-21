@@ -1,5 +1,6 @@
 import { useSuspenseQuery } from "@tanstack/react-query";
 import { createFileRoute, Link, notFound } from "@tanstack/react-router";
+import { ExamSection } from "@/components/study/exam-section";
 import { PageError, PageMissing } from "@/components/study/page-states";
 import { formatDate } from "@/components/study/session-list";
 import { Button } from "@/components/ui/button";
@@ -48,11 +49,64 @@ function Quote({ text }: { text: string }) {
   );
 }
 
+function SourceQuote({ text }: { text: string }) {
+  if (!text) return null;
+  return (
+    <blockquote className="mt-2 border-l-4 border-primary pl-3 text-sm text-muted-foreground">
+      From your notes: “{text}”
+    </blockquote>
+  );
+}
+
+const confusionWord = (value: number) =>
+  value < 0.25 ? "following well" : value < 0.5 ? "a little unsure" : value < 0.75 ? "confused" : "very confused";
+
+/** A small line chart of the student's confusion after each reply, with the same facts in words. */
+function ConfusionTrend({ values }: { values: number[] }) {
+  const first = values[0];
+  const last = values.at(-1);
+  if (first === undefined || last === undefined || values.length < 2) {
+    return <p className="text-muted-foreground">There were too few replies to show how the student’s confusion changed.</p>;
+  }
+  const peak = Math.max(...values);
+  const width = 600;
+  const height = 140;
+  const points = values
+    .map((v, i) => `${(10 + (i / (values.length - 1)) * (width - 20)).toFixed(1)},${(10 + (1 - v) * (height - 20)).toFixed(1)}`)
+    .join(" ");
+  const summary = `The student started ${confusionWord(first)} (${percent(first)}) and ended ${confusionWord(last)} (${percent(last)}). The most confused point was ${percent(peak)}, after reply ${values.indexOf(peak) + 1} of ${values.length}.`;
+  return (
+    <div className="space-y-2">
+      <p>{summary}</p>
+      <svg viewBox={`0 0 ${width} ${height}`} role="img" aria-label={`Line chart of the student's confusion after each reply. ${summary}`} className="w-full rounded-md border border-border bg-card">
+        <line x1="10" x2={width - 10} y1={height / 2} y2={height / 2} className="stroke-border" strokeDasharray="4 4" />
+        <polyline points={points} fill="none" className="stroke-primary" strokeWidth="3" strokeLinejoin="round" strokeLinecap="round" />
+      </svg>
+      <p className="text-sm text-muted-foreground">
+        Higher means more confused. Left is the start of the session. The student reports its own confusion after
+        each of your messages.
+      </p>
+    </div>
+  );
+}
+
+function StyleBar({ label, share }: { label: string; share: number }) {
+  return (
+    <div className="grid grid-cols-[minmax(0,1fr)_auto] gap-x-3">
+      <dt>{label}</dt>
+      <dd className="font-bold">{percent(share)}</dd>
+      <div aria-hidden="true" className="col-span-2 mt-1 h-3 overflow-hidden rounded-full border border-input bg-muted">
+        <div className="h-full bg-primary" style={{ width: percent(share) }} />
+      </div>
+    </div>
+  );
+}
+
 function ReportPage() {
   const { sessionId } = Route.useParams();
   const { data } = useSuspenseQuery(reportQuery(sessionId));
   if (!data) return <PageMissing />;
-  const { session, report } = data;
+  const { session, report, exam, confusion, noteNames } = data;
 
   if (!report) {
     return (
@@ -68,6 +122,8 @@ function ReportPage() {
     );
   }
   const r = report.content;
+  const style = r.teachingStyle;
+  const styleTotal = style ? style.explanationShare + style.exampleShare + style.questionShare || 1 : 1;
 
   return (
     <article className="mx-auto max-w-3xl space-y-10">
@@ -77,6 +133,9 @@ function ReportPage() {
         </p>
         <h1 className="text-3xl font-semibold break-words">{session.topic}</h1>
         <p className="text-lg">{r.summary}</p>
+        {noteNames.length > 0 && (
+          <p className="text-sm text-muted-foreground">Checked against your notes: {noteNames.join(", ")}.</p>
+        )}
         <p className="text-sm text-muted-foreground">
           The evaluator's confidence in this report: {percent(r.overallConfidence)}. This is an AI's reading of
           the session, so treat it as a second opinion and check anything that matters.
@@ -104,6 +163,7 @@ function ReportPage() {
                   {c.studentBelief}
                 </p>
                 <Quote text={c.evidence} />
+                <SourceQuote text={c.sourceQuote} />
               </li>
             ))}
           </ul>
@@ -159,10 +219,42 @@ function ReportPage() {
                 <p>{m.description}</p>
                 <p className="mt-2 text-sm font-bold">Evaluator's confidence: {percent(m.confidence)}</p>
                 <Quote text={m.quote} />
+                <SourceQuote text={m.sourceQuote} />
               </li>
             ))}
           </ul>
         )}
+      </section>
+
+      <section aria-labelledby="r-style" className="space-y-4">
+        <h2 id="r-style" className="text-2xl font-semibold">
+          Your teaching style
+        </h2>
+        {style ? (
+          <>
+            <dl className="space-y-3">
+              <StyleBar label="Explaining and defining" share={style.explanationShare / styleTotal} />
+              <StyleBar label="Examples and comparisons" share={style.exampleShare / styleTotal} />
+              <StyleBar label="Asking the student questions" share={style.questionShare / styleTotal} />
+            </dl>
+            <p>
+              You checked the student’s understanding{" "}
+              <strong>
+                {style.checksForUnderstanding} {style.checksForUnderstanding === 1 ? "time" : "times"}
+              </strong>
+              , for example by asking it to explain an idea back or try an example.
+            </p>
+            {style.comment && <p>{style.comment}</p>}
+            <p className="text-sm text-muted-foreground">
+              This describes how you used your turns. It is the evaluator’s estimate, not a mark, and there is no
+              single right balance.
+            </p>
+          </>
+        ) : (
+          <p className="text-muted-foreground">This report was written before teaching style was added.</p>
+        )}
+        <h3 className="text-lg font-semibold">How the student’s confusion changed</h3>
+        <ConfusionTrend values={confusion} />
       </section>
 
       <section aria-labelledby="r-next" className="space-y-3">
@@ -175,6 +267,8 @@ function ReportPage() {
           ))}
         </ol>
       </section>
+
+      <ExamSection sessionId={sessionId} exam={exam} />
 
       <section aria-labelledby="r-how" className="space-y-3 rounded-lg border border-border bg-muted p-5">
         <h2 id="r-how" className="text-xl font-semibold">
@@ -196,6 +290,14 @@ function ReportPage() {
           did not come up. Suggestions are built from those gaps and possible misconceptions. Each confidence
           figure is the evaluator's own estimate, and each quote is the part of the session it relied on. The
           evaluator can be wrong, especially on short sessions.
+        </p>
+        <p>
+          If you uploaded notes, the evaluator used them as the reference for what you meant to teach, and shows
+          the words from your notes that it relied on. Where the whiteboard was shown, the evaluator only has the
+          student’s description of it. The teaching-style figures are the evaluator’s estimate of how your turns
+          were spent, and the confusion chart comes from the student’s own rating after each message. In the AI
+          exam, the student answers only from what it was taught, and an examiner (not the student) writes and
+          marks the questions.
         </p>
       </section>
 

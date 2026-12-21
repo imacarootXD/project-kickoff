@@ -44,6 +44,9 @@ function SignedInLayout() {
             <Link to="/reports" className={navLink}>
               Reports
             </Link>
+            <Link to="/progress" className={navLink}>
+              Progress
+            </Link>
           </nav>
           <Button variant="outline" className="border-input" onClick={signOut}>
             Sign out

@@ -1,10 +1,20 @@
 import { GatewayError, streamMessage } from "@lovable.dev/ai-gateway";
 import type { EVALUATOR_MODEL, STUDENT_MODEL } from "@/lib/study/config";
 
+/** Part of a message: text, or a picture (used only for the whiteboard). */
+export type AiBlock =
+  | { type: "text"; text: string }
+  | { type: "image"; source: { type: "base64"; media_type: "image/png"; data: string } };
+
+export interface AiMessage {
+  role: "user" | "assistant";
+  content: string | AiBlock[];
+}
+
 export interface AiTextRequest {
   model: typeof STUDENT_MODEL | typeof EVALUATOR_MODEL;
   system: string;
-  messages: { role: "user" | "assistant"; content: string }[];
+  messages: AiMessage[];
   maxTokens: number;
   /** Called with each new piece of text as it arrives. */
   onDelta?: (text: string) => void;
