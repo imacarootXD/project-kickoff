@@ -16,7 +16,10 @@ export function docxXmlToText(xml: string): string {
   }
   return out.replace(/&(#x?[0-9a-f]+|[a-z]+);/gi, (whole, name: string) => {
     if (name.startsWith("#")) {
-      const code = name.charAt(1).toLowerCase() === "x" ? Number.parseInt(name.slice(2), 16) : Number.parseInt(name.slice(1), 10);
+      const code =
+        name.charAt(1).toLowerCase() === "x"
+          ? Number.parseInt(name.slice(2), 16)
+          : Number.parseInt(name.slice(1), 10);
       return Number.isNaN(code) ? whole : String.fromCodePoint(code);
     }
     return ENTITIES[name.toLowerCase()] ?? whole;
@@ -42,7 +45,7 @@ async function pdfText(file: File): Promise<string> {
     for (let n = 1; n <= doc.numPages && out.length <= MAX_NOTE_CHARS; n += 1) {
       const content = await (await doc.getPage(n)).getTextContent();
       for (const item of content.items) {
-        if ("str" in item) out += item.str + (item.hasEOL ? "\n" : "");
+        if ("str" in item) out += item.str + (item.hasEOL ? "\n" : " ");
       }
       out += "\n\n";
     }
@@ -54,15 +57,19 @@ async function pdfText(file: File): Promise<string> {
 
 async function docxText(file: File): Promise<string> {
   const { unzipSync, strFromU8 } = await import("fflate");
-  const files = unzipSync(new Uint8Array(await file.arrayBuffer()), { filter: (f) => f.name === "word/document.xml" });
+  const files = unzipSync(new Uint8Array(await file.arrayBuffer()), {
+    filter: (f) => f.name === "word/document.xml" && f.originalSize <= MAX_NOTE_FILE_BYTES,
+  });
   const xml = files["word/document.xml"];
-  if (!xml) throw new Error("This Word file could not be read. Try saving it again as .docx, or as a PDF.");
+  if (!xml)
+    throw new Error("This Word file could not be read. Try saving it again as .docx, or as a PDF.");
   return docxXmlToText(strFromU8(xml));
 }
 
 /** Returns the text of a PDF, DOCX or TXT file, or throws an Error with a message for the user. */
 export async function extractText(file: File): Promise<string> {
-  if (file.size > MAX_NOTE_FILE_BYTES) throw new Error("That file is too big. Please use one under 10 MB.");
+  if (file.size > MAX_NOTE_FILE_BYTES)
+    throw new Error("That file is too big. Please use one under 10 MB.");
   const name = file.name.toLowerCase();
   let text: string;
   try {
@@ -76,7 +83,9 @@ export async function extractText(file: File): Promise<string> {
   }
   text = tidyText(text);
   if (text.length < 20) {
-    throw new Error("No text was found in that file. If it is a scan or a photo, the words cannot be read from it.");
+    throw new Error(
+      "No text was found in that file. If it is a scan or a photo, the words cannot be read from it.",
+    );
   }
-  return text;
+  return text.slice(0, MAX_NOTE_CHARS + 1);
 }

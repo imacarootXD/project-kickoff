@@ -1,6 +1,10 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { z } from "zod";
-import { DEFAULT_WHITEBOARD_MESSAGE, MAX_MESSAGE_LENGTH, MAX_WHITEBOARD_CHARS } from "@/lib/study/config";
+import {
+  DEFAULT_WHITEBOARD_MESSAGE,
+  MAX_MESSAGE_LENGTH,
+  MAX_WHITEBOARD_CHARS,
+} from "@/lib/study/config";
 import { storeFromRequest } from "@/lib/study/store.server";
 import { runTurn, type TurnEvent } from "@/lib/study/turn.server";
 
@@ -29,8 +33,11 @@ export const Route = createFileRoute("/api/teach")({
         if (!body.success) return new Response("That message could not be sent.", { status: 400 });
         const { sessionId, retry } = body.data;
         const whiteboard = body.data.whiteboard?.slice("data:image/png;base64,".length);
-        const content = retry ? undefined : (body.data.content ?? (whiteboard ? DEFAULT_WHITEBOARD_MESSAGE : undefined));
-        if (!retry && content === undefined) return new Response("That message could not be sent.", { status: 400 });
+        const content = retry
+          ? undefined
+          : (body.data.content ?? (whiteboard ? DEFAULT_WHITEBOARD_MESSAGE : undefined));
+        if (!retry && content === undefined)
+          return new Response("That message could not be sent.", { status: 400 });
         const input = {
           sessionId,
           ...(content !== undefined && { content }),

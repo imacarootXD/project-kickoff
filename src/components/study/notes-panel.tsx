@@ -12,7 +12,12 @@ export interface NoteSummary {
 }
 
 /** Upload PDF, DOCX or TXT notes. The evaluator and live checker use them as the reference. */
-export function NotesPanel(props: { sessionId: string; initialNotes: NoteSummary[]; maxNotes: number; locked: boolean }) {
+export function NotesPanel(props: {
+  sessionId: string;
+  initialNotes: NoteSummary[];
+  maxNotes: number;
+  locked: boolean;
+}) {
   const [notes, setNotes] = useState(props.initialNotes);
   const [message, setMessage] = useState<{ text: string; bad: boolean } | null>(null);
   const input = useRef<HTMLInputElement>(null);
@@ -35,7 +40,13 @@ export function NotesPanel(props: { sessionId: string; initialNotes: NoteSummary
       });
     },
     onError: (e) =>
-      setMessage({ text: e instanceof Error && e.message ? e.message : "That file could not be added. Please try again.", bad: true }),
+      setMessage({
+        text:
+          e instanceof Error && e.message
+            ? e.message
+            : "That file could not be added. Please try again.",
+        bad: true,
+      }),
     onSettled: () => {
       if (input.current) input.current.value = "";
     },
@@ -47,7 +58,8 @@ export function NotesPanel(props: { sessionId: string; initialNotes: NoteSummary
       setNotes((n) => n.filter((x) => x.id !== noteId));
       setMessage({ text: "Document removed.", bad: false });
     },
-    onError: () => setMessage({ text: "The document could not be removed. Please try again.", bad: true }),
+    onError: () =>
+      setMessage({ text: "The document could not be removed. Please try again.", bad: true }),
   });
 
   const full = notes.length >= props.maxNotes;
@@ -58,19 +70,30 @@ export function NotesPanel(props: { sessionId: string; initialNotes: NoteSummary
         Your notes
       </h2>
       <p className="text-sm text-muted-foreground">
-        Add your lesson notes or a specification you are allowed to use. The report is checked against them. The
-        student never sees them.
+        Add your lesson notes or a specification you are allowed to use. The report is checked
+        against them. The student never sees them.
       </p>
       {notes.length > 0 && (
         <ul aria-labelledby="notes-heading" className="space-y-2">
           {notes.map((n) => (
-            <li key={n.id} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 text-sm">
+            <li
+              key={n.id}
+              className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 text-sm"
+            >
               <span className="min-w-0 break-words">
                 {n.name}{" "}
-                <span className="text-muted-foreground">({n.charCount.toLocaleString("en-GB")} characters)</span>
+                <span className="text-muted-foreground">
+                  ({n.charCount.toLocaleString("en-GB")} characters)
+                </span>
               </span>
               {!props.locked && (
-                <Button variant="outline" size="sm" className="border-input" disabled={removing.isPending} onClick={() => removing.mutate(n.id)}>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="border-input"
+                  disabled={removing.isPending}
+                  onClick={() => removing.mutate(n.id)}
+                >
                   Remove<span className="sr-only">: {n.name}</span>
                 </Button>
               )}
@@ -95,15 +118,20 @@ export function NotesPanel(props: { sessionId: string; initialNotes: NoteSummary
             }}
             className="block w-full rounded-md border border-input bg-background text-sm file:mr-3 file:border-0 file:bg-secondary file:px-3 file:py-2 file:font-bold disabled:opacity-60"
           />
-          {full && <p className="text-sm text-muted-foreground">You have added the most documents a session can have ({props.maxNotes}).</p>}
+          {full && (
+            <p className="text-sm text-muted-foreground">
+              You have added the most documents a session can have ({props.maxNotes}).
+            </p>
+          )}
         </div>
       )}
       <p role="status" className={message?.bad ? "text-sm text-destructive" : "text-sm"}>
         {adding.isPending ? "Reading the document…" : (message?.text ?? "")}
       </p>
       <p className="text-sm text-muted-foreground">
-        Only the words in the document are kept, not the file. They are sent to the AI service when the report is
-        written and when your teaching is checked. Do not upload anything with personal details in it.
+        Only the words in the document are kept, not the file. They are sent to the AI service when
+        the report is written and when your teaching is checked. Do not upload anything with
+        personal details in it.
       </p>
     </div>
   );

@@ -27,7 +27,8 @@ function recogniserClass(): (new () => Recogniser) | null {
 
 const ERRORS: Record<string, string> = {
   "not-allowed": "The microphone is blocked. Allow it in your browser's settings, or type instead.",
-  "service-not-allowed": "The microphone is blocked. Allow it in your browser's settings, or type instead.",
+  "service-not-allowed":
+    "The microphone is blocked. Allow it in your browser's settings, or type instead.",
   "audio-capture": "No microphone was found. Plug one in, or type instead.",
   network: "Speech needs an internet connection in this browser. You can type instead.",
 };

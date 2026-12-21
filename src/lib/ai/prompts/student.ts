@@ -1,7 +1,10 @@
 import { PERSONALITIES, PRIOR_KNOWLEDGE } from "@/lib/study/personas";
 import type { KnownBelief, Persona, StudySession } from "@/lib/study/types";
 
-type Lesson = Pick<StudySession, "topic" | "subject" | "yearGroup" | "personality" | "priorKnowledge">;
+type Lesson = Pick<
+  StudySession,
+  "topic" | "subject" | "yearGroup" | "personality" | "priorKnowledge"
+>;
 
 function beliefList(beliefs: KnownBelief[]): string {
   return beliefs.length
@@ -75,7 +78,11 @@ Reply with one JSON object only. No text before or after it, no code fences.
 }
 
 /** System prompt for the AI student sitting the exam. It answers only from what it was taught. */
-export function buildExamStudentPrompt(args: { persona: Persona; session: Lesson; beliefs: KnownBelief[] }): string {
+export function buildExamStudentPrompt(args: {
+  persona: Persona;
+  session: Lesson;
+  beliefs: KnownBelief[];
+}): string {
   const { persona, session, beliefs } = args;
   return `You are role-playing a school student in the UK who is sitting a short quiz after some lessons. The quiz shows the person who taught you how much of their teaching stuck.
 

@@ -8,21 +8,37 @@ import { SessionList } from "@/components/study/session-list";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { YEAR_GROUPS, type PersonalityKey, type PriorKnowledgeKey } from "@/lib/study/config";
 import { PERSONALITIES, PRIOR_KNOWLEDGE } from "@/lib/study/personas";
 import { profileQuery, sessionsQuery } from "@/lib/study/queries";
 import { createSessionFn, updateProfileFn } from "@/lib/study/sessions.functions";
 
 export const Route = createFileRoute("/_authenticated/home")({
-  validateSearch: (s: Record<string, unknown>): { page?: number } => ({ ...(typeof s["page"] === "number" ? { page: Math.max(1, Math.min(100000, Math.floor(s["page"]))) } : {}) }),
+  validateSearch: (s: Record<string, unknown>): { page?: number } => ({
+    ...(typeof s["page"] === "number"
+      ? { page: Math.max(1, Math.min(100000, Math.floor(s["page"]))) }
+      : {}),
+  }),
   loaderDeps: ({ search }) => ({ page: search.page ?? 1 }),
   head: () => ({
     meta: [
       { title: "Your sessions — Study AI" },
-      { name: "description", content: "Start a new teaching session or carry on with an earlier one." },
+      {
+        name: "description",
+        content: "Start a new teaching session or carry on with an earlier one.",
+      },
       { property: "og:title", content: "Your sessions — Study AI" },
-      { property: "og:description", content: "Start a new teaching session or carry on with an earlier one." },
+      {
+        property: "og:description",
+        content: "Start a new teaching session or carry on with an earlier one.",
+      },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
       { name: "robots", content: "noindex" },
@@ -57,7 +73,15 @@ function NameForm() {
     >
       <div className="min-w-0 flex-1 basis-56 space-y-1.5">
         <Label htmlFor="display-name">What should we call you?</Label>
-        <Input id="display-name" required maxLength={80} autoComplete="nickname" value={name} onChange={(e) => setName(e.target.value)} className="h-11 border-input bg-card" />
+        <Input
+          id="display-name"
+          required
+          maxLength={80}
+          autoComplete="nickname"
+          value={name}
+          onChange={(e) => setName(e.target.value)}
+          className="h-11 border-input bg-card"
+        />
       </div>
       <Button type="submit" disabled={saving.isPending} className="h-11">
         Save name
@@ -81,7 +105,8 @@ function Home() {
 
   const starting = useMutation({
     mutationFn: () => create({ data: { topic, subject, yearGroup, personality, priorKnowledge } }),
-    onSuccess: (session) => navigate({ to: "/sessions/$sessionId", params: { sessionId: session.id } }),
+    onSuccess: (session) =>
+      navigate({ to: "/sessions/$sessionId", params: { sessionId: session.id } }),
     onError: () => toast.error("The session could not be started. Please try again."),
   });
 
@@ -99,25 +124,52 @@ function Home() {
         {!profile.displayName && <NameForm />}
       </div>
 
-      <section aria-labelledby="new-session" className="rounded-lg border border-border bg-card p-5">
+      <section
+        aria-labelledby="new-session"
+        className="rounded-lg border border-border bg-card p-5"
+      >
         <h2 id="new-session" className="text-xl font-semibold">
           Start a new session
         </h2>
         <p className="mt-1 text-muted-foreground">
           Choose what you will teach and what kind of student you want to practise with.
         </p>
-        <form onSubmit={submit} className="mt-5 grid gap-4 sm:grid-cols-2 lg:grid-cols-3 lg:items-start">
+        <form
+          onSubmit={submit}
+          className="mt-5 grid gap-4 sm:grid-cols-2 lg:grid-cols-3 lg:items-start"
+        >
           <div className="space-y-1.5">
             <Label htmlFor="topic">Topic</Label>
-            <Input id="topic" required minLength={2} maxLength={120} placeholder="e.g. Osmosis" value={topic} onChange={(e) => setTopic(e.target.value)} className="h-11 border-input" />
+            <Input
+              id="topic"
+              required
+              minLength={2}
+              maxLength={120}
+              placeholder="e.g. Osmosis"
+              value={topic}
+              onChange={(e) => setTopic(e.target.value)}
+              className="h-11 border-input"
+            />
           </div>
           <div className="space-y-1.5">
             <Label htmlFor="subject">Subject</Label>
-            <Input id="subject" required minLength={2} maxLength={60} placeholder="e.g. Biology" value={subject} onChange={(e) => setSubject(e.target.value)} className="h-11 border-input" />
+            <Input
+              id="subject"
+              required
+              minLength={2}
+              maxLength={60}
+              placeholder="e.g. Biology"
+              value={subject}
+              onChange={(e) => setSubject(e.target.value)}
+              className="h-11 border-input"
+            />
           </div>
           <div className="space-y-1.5">
             <Label htmlFor="year-group">Year group</Label>
-            <Select value={yearGroup} onValueChange={(v) => setYearGroup(v as (typeof YEAR_GROUPS)[number])}>
+            <Select
+              value={yearGroup}
+              onValueChange={(v) => setYearGroup(v as (typeof YEAR_GROUPS)[number])}
+            >
               <SelectTrigger id="year-group" className="h-11 w-full border-input">
                 <SelectValue />
               </SelectTrigger>
@@ -133,7 +185,11 @@ function Home() {
           <div className="space-y-1.5">
             <Label htmlFor="personality">Student’s personality</Label>
             <Select value={personality} onValueChange={(v) => setPersonality(v as PersonalityKey)}>
-              <SelectTrigger id="personality" aria-describedby="personality-hint" className="h-11 w-full border-input">
+              <SelectTrigger
+                id="personality"
+                aria-describedby="personality-hint"
+                className="h-11 w-full border-input"
+              >
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -150,8 +206,15 @@ function Home() {
           </div>
           <div className="space-y-1.5">
             <Label htmlFor="prior-knowledge">What the student already knows</Label>
-            <Select value={priorKnowledge} onValueChange={(v) => setPriorKnowledge(v as PriorKnowledgeKey)}>
-              <SelectTrigger id="prior-knowledge" aria-describedby="prior-hint" className="h-11 w-full border-input">
+            <Select
+              value={priorKnowledge}
+              onValueChange={(v) => setPriorKnowledge(v as PriorKnowledgeKey)}
+            >
+              <SelectTrigger
+                id="prior-knowledge"
+                aria-describedby="prior-hint"
+                className="h-11 w-full border-input"
+              >
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -166,7 +229,11 @@ function Home() {
               {PRIOR_KNOWLEDGE[priorKnowledge].hint}
             </p>
           </div>
-          <Button type="submit" disabled={starting.isPending} className="h-11 self-end lg:mt-[1.625rem] lg:self-start">
+          <Button
+            type="submit"
+            disabled={starting.isPending}
+            className="h-11 self-end lg:mt-[1.625rem] lg:self-start"
+          >
             {starting.isPending ? "Starting…" : "Start teaching"}
           </Button>
         </form>
@@ -176,12 +243,28 @@ function Home() {
         <h2 id="past-sessions" className="text-xl font-semibold">
           Your sessions
         </h2>
-        <SessionList sessions={sessions} emptyText={page === 1 ? "No sessions yet. Start your first one above." : "No more sessions."} />
+        <SessionList
+          sessions={sessions}
+          emptyText={
+            page === 1 ? "No sessions yet. Start your first one above." : "No more sessions."
+          }
+        />
         <nav aria-label="Session pages" className="mt-4 flex gap-3">
-          {page > 1 && <Button asChild variant="outline"><Link to="/home" search={{ page: page - 1 }}>Previous page</Link></Button>}
-          {sessions.length === 20 && <Button asChild variant="outline"><Link to="/home" search={{ page: page + 1 }}>Next page</Link></Button>}
+          {page > 1 && (
+            <Button asChild variant="outline">
+              <Link to="/home" search={{ page: page - 1 }}>
+                Previous page
+              </Link>
+            </Button>
+          )}
+          {sessions.length === 20 && (
+            <Button asChild variant="outline">
+              <Link to="/home" search={{ page: page + 1 }}>
+                Next page
+              </Link>
+            </Button>
+          )}
         </nav>
-
       </section>
     </div>
   );

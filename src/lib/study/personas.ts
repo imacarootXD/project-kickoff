@@ -1,7 +1,10 @@
 import type { PersonalityKey, PriorKnowledgeKey } from "./config";
 
 /** The student personalities a teacher can choose. `behaviour` goes into the AI student's prompt. */
-export const PERSONALITIES: Record<PersonalityKey, { label: string; hint: string; behaviour: string }> = {
+export const PERSONALITIES: Record<
+  PersonalityKey,
+  { label: string; hint: string; behaviour: string }
+> = {
   curious: {
     label: "Curious",
     hint: "Asks lots of questions and wants to know why.",
@@ -35,16 +38,21 @@ export const PERSONALITIES: Record<PersonalityKey, { label: string; hint: string
 };
 
 /** How much the student already knows. `prompt` goes into the AI student's prompt. */
-export const PRIOR_KNOWLEDGE: Record<PriorKnowledgeKey, { label: string; hint: string; prompt: string }> = {
+export const PRIOR_KNOWLEDGE: Record<
+  PriorKnowledgeKey,
+  { label: string; hint: string; prompt: string }
+> = {
   none: {
     label: "Nothing",
     hint: "Has never met this topic.",
-    prompt: "You have never met this topic. You know only everyday general knowledge for your age and what the teacher explains.",
+    prompt:
+      "You have never met this topic. You know only everyday general knowledge for your age and what the teacher explains.",
   },
   little: {
     label: "A little",
     hint: "Has heard a few of the words.",
-    prompt: "You have heard a few of the words in this topic but cannot explain them. Otherwise you know only everyday general knowledge and what the teacher explains.",
+    prompt:
+      "You have heard a few of the words in this topic but cannot explain them. Otherwise you know only everyday general knowledge and what the teacher explains.",
   },
   some: {
     label: "Some",

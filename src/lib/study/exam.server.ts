@@ -1,5 +1,10 @@
 import { describeAiError, runAiText } from "@/lib/ai/client.server";
-import { parseExamAnswers, parseExamMarks, parseExamQuestions, type ParseResult } from "@/lib/ai/parse";
+import {
+  parseExamAnswers,
+  parseExamMarks,
+  parseExamQuestions,
+  type ParseResult,
+} from "@/lib/ai/parse";
 import {
   buildExamMarkerInput,
   buildExamSetterInput,
@@ -35,11 +40,19 @@ export async function runExam(store: StudyStore, sessionId: string): Promise<Exa
   const existing = await store.getExam(sessionId);
   if (existing) return { ok: true, exam: existing };
   const report = await store.getReport(sessionId);
-  if (!report) return { ok: false, error: "Finish the session first. The exam is set from its report." };
+  if (!report)
+    return { ok: false, error: "Finish the session first. The exam is set from its report." };
   const persona = await store.getPersona(session.personaId);
   if (!persona) return { ok: false, error: "The student could not be loaded. Please try again." };
 
-  const beliefs = await store.listBeliefs(session.subjectKey, session.topicKey);
+  // Use this session's saved learning, never beliefs from lessons taught after it.
+  const beliefs = report.content.concepts.map((c) => ({
+    conceptLabel: c.label,
+    statement: c.studentBelief,
+    status: c.status,
+    strength: c.strength,
+    lastReinforcedAt: report.createdAt,
+  }));
   const notes = joinNotes(await store.listNotes(sessionId), MAX_NOTE_CHARS);
 
   let inputTokens = session.inputTokens;
@@ -67,7 +80,12 @@ export async function runExam(store: StudyStore, sessionId: string): Promise<Exa
       {
         model: EVALUATOR_MODEL,
         system: buildExamSetterSystem(EXAM_QUESTION_COUNT),
-        messages: [{ role: "user", content: buildExamSetterInput({ session, report: report.content, notes }) }],
+        messages: [
+          {
+            role: "user",
+            content: buildExamSetterInput({ session, report: report.content, notes }),
+          },
+        ],
         maxTokens: EXAM_SETTER_MAX_TOKENS,
       },
       parseExamQuestions,
@@ -83,7 +101,12 @@ export async function runExam(store: StudyStore, sessionId: string): Promise<Exa
       {
         model: STUDENT_MODEL,
         system: buildExamStudentPrompt({ persona, session, beliefs }),
-        messages: [{ role: "user", content: questions.map((q, i) => `Question ${i + 1}: ${q.question}`).join("\n") }],
+        messages: [
+          {
+            role: "user",
+            content: questions.map((q, i) => `Question ${i + 1}: ${q.question}`).join("\n"),
+          },
+        ],
         maxTokens: EXAM_ANSWER_MAX_TOKENS,
       },
       parseExamAnswers,
@@ -109,7 +132,11 @@ export async function runExam(store: StudyStore, sessionId: string): Promise<Exa
     if (!marked) return { ok: false, error: BROKEN };
 
     const content: ExamContent = {
-      questions: items.map((q, i) => ({ ...q, mark: marked.marks[i]?.mark ?? 0, feedback: marked.marks[i]?.feedback ?? "" })),
+      questions: items.map((q, i) => ({
+        ...q,
+        mark: marked.marks[i]?.mark ?? 0,
+        feedback: marked.marks[i]?.feedback ?? "",
+      })),
     };
     const total = content.questions.reduce((sum, q) => sum + q.mark, 0);
     const exam = await store.saveExam(sessionId, content, total / content.questions.length);

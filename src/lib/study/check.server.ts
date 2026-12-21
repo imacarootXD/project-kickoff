@@ -46,7 +46,12 @@ export async function runLiveCheck(
       messages: [
         {
           role: "user",
-          content: buildCheckerInput({ session, context: messages.slice(Math.max(0, first - 6), first), toCheck, notes }),
+          content: buildCheckerInput({
+            session,
+            context: messages.slice(Math.max(0, first - 6), first),
+            toCheck,
+            notes,
+          }),
         },
       ],
       maxTokens: CHECKER_MAX_TOKENS,

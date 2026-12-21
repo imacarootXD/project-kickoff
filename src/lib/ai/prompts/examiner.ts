@@ -18,7 +18,11 @@ Reply with one JSON object only. No text before or after it, no code fences:
 { "questions": [ { "question": "…", "markScheme": "…" } ] }`;
 }
 
-export function buildExamSetterInput(args: { session: Lesson; report: ReportContent; notes: string }): string {
+export function buildExamSetterInput(args: {
+  session: Lesson;
+  report: ReportContent;
+  notes: string;
+}): string {
   const { session, report, notes } = args;
   return `Subject: ${session.subject}
 Topic: ${session.topic}
@@ -50,6 +54,9 @@ Topic: ${args.session.topic}
 Year group: ${args.session.yearGroup}
 
 ${args.items
-  .map((q, i) => `Question ${i + 1}: ${q.question}\nMark scheme: ${q.markScheme}\nStudent's answer: ${q.answer}`)
+  .map(
+    (q, i) =>
+      `Question ${i + 1}: ${q.question}\nMark scheme: ${q.markScheme}\nStudent's answer: ${q.answer}`,
+  )
   .join("\n\n")}`;
 }

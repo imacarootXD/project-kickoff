@@ -116,11 +116,18 @@ export type LiveCheck = z.infer<typeof liveCheckSchema>;
 
 export const examQuestionsSchema = z.object({
   questions: z
-    .array(z.object({ question: z.string().trim().min(1).max(600), markScheme: z.string().trim().min(1).max(1000) }))
+    .array(
+      z.object({
+        question: z.string().trim().min(1).max(600),
+        markScheme: z.string().trim().min(1).max(1000),
+      }),
+    )
     .min(1)
     .max(10),
 });
-export const examAnswersSchema = z.object({ answers: z.array(z.string().trim().max(1500)).min(1).max(10) });
+export const examAnswersSchema = z.object({
+  answers: z.array(z.string().trim().max(1500)).min(1).max(10),
+});
 export const examMarksSchema = z.object({
   marks: z
     .array(

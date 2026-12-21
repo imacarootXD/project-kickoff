@@ -393,6 +393,7 @@ export type Database = {
           turn_count: number
           updated_at: string
           user_id: string
+          whiteboards_used: number
           year_group: string
         }
         ComputedFields: never
@@ -415,6 +416,7 @@ export type Database = {
           turn_count?: number
           updated_at?: string
           user_id?: string
+          whiteboards_used?: number
           year_group: string
         }
         Update: {
@@ -436,6 +438,7 @@ export type Database = {
           turn_count?: number
           updated_at?: string
           user_id?: string
+          whiteboards_used?: number
           year_group?: string
         }
         Relationships: [

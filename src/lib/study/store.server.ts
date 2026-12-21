@@ -1,7 +1,19 @@
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
-import { examContentSchema, reportSchema, type BeliefStatus, type ExamContent, type ReportContent } from "@/lib/ai/schemas";
+import {
+  examContentSchema,
+  reportSchema,
+  type BeliefStatus,
+  type ExamContent,
+  type ReportContent,
+} from "@/lib/ai/schemas";
 import type { Database, Tables } from "@/integrations/supabase/types";
-import { PERSONALITY_KEYS, PRIOR_KNOWLEDGE_KEYS, toKey, type PersonalityKey, type PriorKnowledgeKey } from "./config";
+import {
+  PERSONALITY_KEYS,
+  PRIOR_KNOWLEDGE_KEYS,
+  toKey,
+  type PersonalityKey,
+  type PriorKnowledgeKey,
+} from "./config";
 import type { ProgressBelief, TopicSummary } from "./progress";
 import type {
   KnownBelief,
@@ -30,12 +42,16 @@ function toSession(row: Tables<"sessions">): StudySession {
     subject: row.subject,
     subjectKey: row.subject_key,
     yearGroup: row.year_group,
-    personality: PERSONALITY_KEYS.find((k) => k === row.personality) ?? ("curious" satisfies PersonalityKey),
-    priorKnowledge: PRIOR_KNOWLEDGE_KEYS.find((k) => k === row.prior_knowledge) ?? ("little" satisfies PriorKnowledgeKey),
+    personality:
+      PERSONALITY_KEYS.find((k) => k === row.personality) ?? ("curious" satisfies PersonalityKey),
+    priorKnowledge:
+      PRIOR_KNOWLEDGE_KEYS.find((k) => k === row.prior_knowledge) ??
+      ("little" satisfies PriorKnowledgeKey),
     status: row.status === "finished" ? "finished" : "active",
     summary: row.summary,
     summarisedCount: row.summarised_count,
     turnCount: row.turn_count,
+    whiteboardsUsed: row.whiteboards_used,
     inputTokens: row.input_tokens,
     outputTokens: row.output_tokens,
     createdAt: row.created_at,
@@ -58,17 +74,36 @@ function toMessage(row: Tables<"messages">): StudyMessage {
 }
 
 function toNote(row: Tables<"session_notes">): SessionNote {
-  return { id: row.id, sessionId: row.session_id, name: row.name, content: row.content, charCount: row.char_count, createdAt: row.created_at };
+  return {
+    id: row.id,
+    sessionId: row.session_id,
+    name: row.name,
+    content: row.content,
+    charCount: row.char_count,
+    createdAt: row.created_at,
+  };
 }
 
 function toAlert(row: Tables<"live_alerts">): LiveAlert {
-  return { id: row.id, sessionId: row.session_id, description: row.description, confidence: row.confidence, quote: row.quote, createdAt: row.created_at };
+  return {
+    id: row.id,
+    sessionId: row.session_id,
+    description: row.description,
+    confidence: row.confidence,
+    quote: row.quote,
+    createdAt: row.created_at,
+  };
 }
 
 function toExam(row: Tables<"exams">): StoredExam | null {
   const parsed = examContentSchema.safeParse(row.content);
   if (!parsed.success) return null;
-  return { sessionId: row.session_id, content: parsed.data, score: row.score, createdAt: row.created_at };
+  return {
+    sessionId: row.session_id,
+    content: parsed.data,
+    score: row.score,
+    createdAt: row.created_at,
+  };
 }
 
 function toReport(row: Tables<"reports">): StoredReport | null {
@@ -119,7 +154,11 @@ export class CloudStudyStore implements StudyStore {
     const rows: Tables<"sessions">[] = [];
     // Fill a screenful even if the service's row cap is lower than 20.
     while (rows.length < 20) {
-      let query = this.db.from("sessions").select().order("created_at", { ascending: false }).order("id");
+      let query = this.db
+        .from("sessions")
+        .select()
+        .order("created_at", { ascending: false })
+        .order("id");
       if (finishedOnly) query = query.eq("status", "finished");
       const { data, error } = await query.range(start + rows.length, start + 19);
       fail(error);
@@ -153,7 +192,11 @@ export class CloudStudyStore implements StudyStore {
   }
 
   async getPersona(id: string): Promise<Persona | null> {
-    const { data, error } = await this.db.from("student_personas").select().eq("id", id).maybeSingle();
+    const { data, error } = await this.db
+      .from("student_personas")
+      .select()
+      .eq("id", id)
+      .maybeSingle();
     fail(error);
     if (!data) return null;
     return {
@@ -249,7 +292,12 @@ export class CloudStudyStore implements StudyStore {
     fail(error);
   }
 
-  async addConceptLink(input: { fromId: string; toId: string; sessionId: string; strength: number }): Promise<void> {
+  async addConceptLink(input: {
+    fromId: string;
+    toId: string;
+    sessionId: string;
+    strength: number;
+  }): Promise<void> {
     const { error } = await this.db.from("concept_links").insert({
       user_id: this.userId,
       from_id: input.fromId,
@@ -284,13 +332,20 @@ export class CloudStudyStore implements StudyStore {
   }
 
   async getReport(sessionId: string): Promise<StoredReport | null> {
-    const { data, error } = await this.db.from("reports").select().eq("session_id", sessionId).maybeSingle();
+    const { data, error } = await this.db
+      .from("reports")
+      .select()
+      .eq("session_id", sessionId)
+      .maybeSingle();
     fail(error);
     return data ? toReport(data) : null;
   }
 
   async setWhiteboardNote(messageId: string, note: string): Promise<void> {
-    const { error } = await this.db.from("messages").update({ whiteboard_note: note }).eq("id", messageId);
+    const { error } = await this.db
+      .from("messages")
+      .update({ whiteboard_note: note })
+      .eq("id", messageId);
     fail(error);
   }
 
@@ -309,7 +364,13 @@ export class CloudStudyStore implements StudyStore {
   async addNote(sessionId: string, input: { name: string; content: string }): Promise<SessionNote> {
     const { data, error } = await this.db
       .from("session_notes")
-      .insert({ session_id: sessionId, user_id: this.userId, name: input.name, content: input.content, char_count: input.content.length })
+      .insert({
+        session_id: sessionId,
+        user_id: this.userId,
+        name: input.name,
+        content: input.content,
+        char_count: input.content.length,
+      })
       .select()
       .single();
     fail(error);
@@ -321,7 +382,10 @@ export class CloudStudyStore implements StudyStore {
     fail(error);
   }
 
-  async addAlerts(sessionId: string, alerts: { description: string; confidence: number; quote: string }[]): Promise<LiveAlert[]> {
+  async addAlerts(
+    sessionId: string,
+    alerts: { description: string; confidence: number; quote: string }[],
+  ): Promise<LiveAlert[]> {
     if (alerts.length === 0) return [];
     const { data, error } = await this.db
       .from("live_alerts")
@@ -344,13 +408,22 @@ export class CloudStudyStore implements StudyStore {
   }
 
   async getExam(sessionId: string): Promise<StoredExam | null> {
-    const { data, error } = await this.db.from("exams").select().eq("session_id", sessionId).maybeSingle();
+    const { data, error } = await this.db
+      .from("exams")
+      .select()
+      .eq("session_id", sessionId)
+      .maybeSingle();
     fail(error);
     return data ? toExam(data) : null;
   }
 
   async saveExam(sessionId: string, content: ExamContent, score: number): Promise<StoredExam> {
-    const { data, error } = await this.db
+    // Privileged write only after an owner-scoped read verifies the session and its report.
+    const session = await this.getSession(sessionId);
+    if (!session || !(await this.getReport(sessionId)))
+      throw new Error("Finish your own session first");
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data, error } = await supabaseAdmin
       .from("exams")
       .insert({ session_id: sessionId, user_id: this.userId, content, score })
       .select()
@@ -372,21 +445,26 @@ export class CloudStudyStore implements StudyStore {
     fail(error);
     return (data ?? []).flatMap((r) =>
       r.subject_key !== null && r.topic_key !== null
-        ? [{
-            subjectKey: r.subject_key,
-            topicKey: r.topic_key,
-            subject: r.subject ?? r.subject_key,
-            topic: r.topic ?? r.topic_key,
-            sessionCount: r.session_count ?? 0,
-            finishedCount: r.finished_count ?? 0,
-            lastSessionAt: r.last_session_at ?? "",
-          }]
+        ? [
+            {
+              subjectKey: r.subject_key,
+              topicKey: r.topic_key,
+              subject: r.subject ?? r.subject_key,
+              topic: r.topic ?? r.topic_key,
+              sessionCount: r.session_count ?? 0,
+              finishedCount: r.finished_count ?? 0,
+              lastSessionAt: r.last_session_at ?? "",
+            },
+          ]
         : [],
     );
   }
 
   /** The latest finished sessions on one topic (up to 30), oldest first, with their beliefs and exam scores. */
-  async topicHistory(subjectKey: string, topicKey: string): Promise<{
+  async topicHistory(
+    subjectKey: string,
+    topicKey: string,
+  ): Promise<{
     sessions: StudySession[];
     beliefs: ProgressBelief[];
     exams: { sessionId: string; score: number }[];
@@ -416,12 +494,25 @@ export class CloudStudyStore implements StudyStore {
         .range(beliefs.length, beliefs.length + 499);
       fail(beliefError);
       if (!data?.length) break;
-      beliefs.push(...data.map((b) => ({ sessionId: b.session_id, conceptLabel: b.concepts?.label ?? "Concept", status: b.status as BeliefStatus })));
+      beliefs.push(
+        ...data.map((b) => ({
+          sessionId: b.session_id,
+          conceptLabel: b.concepts?.label ?? "Concept",
+          status: b.status as BeliefStatus,
+        })),
+      );
       if (beliefs.length >= 3000) break;
     }
-    const { data: examRows, error: examError } = await this.db.from("exams").select("session_id, score").in("session_id", ids);
+    const { data: examRows, error: examError } = await this.db
+      .from("exams")
+      .select("session_id, score")
+      .in("session_id", ids);
     fail(examError);
-    return { sessions, beliefs, exams: (examRows ?? []).map((e) => ({ sessionId: e.session_id, score: e.score })) };
+    return {
+      sessions,
+      beliefs,
+      exams: (examRows ?? []).map((e) => ({ sessionId: e.session_id, score: e.score })),
+    };
   }
 }
 

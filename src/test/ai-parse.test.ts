@@ -18,7 +18,13 @@ describe("AI student reply parsing", () => {
   it("accepts a reply wrapped in code fences, with no coach note", () => {
     const text = '```json\n{"reply":"Why?","confusion":1,"conceptsMentioned":[]}\n```';
     const result = parseStudentResponse(text);
-    expect(result.ok && result.data).toEqual({ reply: "Why?", confusion: 1, conceptsMentioned: [], coachNote: null, whiteboardSeen: null });
+    expect(result.ok && result.data).toEqual({
+      reply: "Why?",
+      confusion: 1,
+      conceptsMentioned: [],
+      coachNote: null,
+      whiteboardSeen: null,
+    });
   });
 
   it.each([
@@ -46,7 +52,13 @@ describe("Evaluator report parsing", () => {
     summary: "A clear start.",
     overallConfidence: 0.7,
     concepts: [
-      { label: "Diffusion", status: "understood", studentBelief: "You told me particles spread out.", strength: 0.8, evidence: "particles spread out" },
+      {
+        label: "Diffusion",
+        status: "understood",
+        studentBelief: "You told me particles spread out.",
+        strength: 0.8,
+        evidence: "particles spread out",
+      },
     ],
     gaps: { unansweredQuestions: [], skippedPrerequisites: [] },
     misconceptions: [{ description: "May be wrong.", confidence: 0.3, quote: "it needs energy" }],
@@ -61,16 +73,28 @@ describe("Evaluator report parsing", () => {
   it("does not present an invented quotation as transcript evidence", () => {
     const result = parseReport(JSON.stringify(validReport));
     if (!result.ok) throw new Error("Fixture invalid");
-    const checked = verifyReportEvidence(result.data, [{
-      id: "1", sessionId: "1", role: "teacher", content: "The particles spread out across the room.",
-      confusion: null, conceptsMentioned: [], coachNote: null, whiteboardNote: null, createdAt: "2026-12-20",
-    }]);
+    const checked = verifyReportEvidence(result.data, [
+      {
+        id: "1",
+        sessionId: "1",
+        role: "teacher",
+        content: "The particles spread out across the room.",
+        confusion: null,
+        conceptsMentioned: [],
+        coachNote: null,
+        whiteboardNote: null,
+        createdAt: "2026-12-20",
+      },
+    ]);
     expect(checked.concepts[0]?.evidence).toBe("particles spread out");
     expect(checked.misconceptions[0]?.quote).toBe("");
   });
 
   it("rejects an unknown status, a missing quote, and non-JSON", () => {
-    const badStatus = { ...validReport, concepts: [{ ...validReport.concepts[0], status: "mastered" }] };
+    const badStatus = {
+      ...validReport,
+      concepts: [{ ...validReport.concepts[0], status: "mastered" }],
+    };
     const noQuote = { ...validReport, misconceptions: [{ description: "x", confidence: 0.5 }] };
     expect(parseReport(JSON.stringify(badStatus)).ok).toBe(false);
     expect(parseReport(JSON.stringify(noQuote)).ok).toBe(false);

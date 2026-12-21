@@ -25,6 +25,7 @@ export interface StudySession {
   summary: string;
   summarisedCount: number;
   turnCount: number;
+  whiteboardsUsed: number;
   inputTokens: number;
   outputTokens: number;
   createdAt: string;
@@ -97,7 +98,13 @@ export interface NewSessionInput {
 export type SessionPatch = Partial<
   Pick<
     StudySession,
-    "status" | "summary" | "summarisedCount" | "turnCount" | "inputTokens" | "outputTokens" | "finishedAt"
+    | "status"
+    | "summary"
+    | "summarisedCount"
+    | "turnCount"
+    | "inputTokens"
+    | "outputTokens"
+    | "finishedAt"
   >
 >;
 
@@ -141,7 +148,12 @@ export interface StudyStore {
   listBeliefs(subjectKey: string, topicKey: string): Promise<KnownBelief[]>;
   upsertConcept(label: string, subject: string): Promise<string>;
   addBelief(input: NewBeliefInput): Promise<void>;
-  addConceptLink(input: { fromId: string; toId: string; sessionId: string; strength: number }): Promise<void>;
+  addConceptLink(input: {
+    fromId: string;
+    toId: string;
+    sessionId: string;
+    strength: number;
+  }): Promise<void>;
 
   saveReport(sessionId: string, content: ReportContent): Promise<StoredReport>;
   completeSession(session: StudySession, content: ReportContent): Promise<StoredReport>;
@@ -153,7 +165,10 @@ export interface StudyStore {
   addNote(sessionId: string, input: { name: string; content: string }): Promise<SessionNote>;
   deleteNote(noteId: string): Promise<void>;
 
-  addAlerts(sessionId: string, alerts: { description: string; confidence: number; quote: string }[]): Promise<LiveAlert[]>;
+  addAlerts(
+    sessionId: string,
+    alerts: { description: string; confidence: number; quote: string }[],
+  ): Promise<LiveAlert[]>;
   listAlerts(sessionId: string): Promise<LiveAlert[]>;
 
   getExam(sessionId: string): Promise<StoredExam | null>;

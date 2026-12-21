@@ -16,7 +16,8 @@ export const Route = createFileRoute("/_authenticated")({
   component: SignedInLayout,
 });
 
-const navLink = "rounded-sm px-2 py-1 font-bold underline-offset-4 hover:underline data-[status=active]:underline";
+const navLink =
+  "rounded-sm px-2 py-1 font-bold underline-offset-4 hover:underline data-[status=active]:underline";
 
 function SignedInLayout() {
   const navigate = useNavigate();
@@ -29,7 +30,10 @@ function SignedInLayout() {
   };
   return (
     <div className="flex min-h-screen flex-col">
-      <a href="#main" className="sr-only focus:not-sr-only focus:absolute focus:top-2 focus:left-2 focus:z-50 focus:rounded-md focus:bg-card focus:px-3 focus:py-2">
+      <a
+        href="#main"
+        className="sr-only focus:not-sr-only focus:absolute focus:top-2 focus:left-2 focus:z-50 focus:rounded-md focus:bg-card focus:px-3 focus:py-2"
+      >
         Skip to main content
       </a>
       <header className="border-b border-border bg-card">

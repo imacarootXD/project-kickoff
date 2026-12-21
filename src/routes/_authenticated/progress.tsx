@@ -5,7 +5,8 @@ import { formatDate } from "@/components/study/session-list";
 import type { BeliefStatus } from "@/lib/ai/schemas";
 import { topicProgressQuery, topicsQuery } from "@/lib/study/queries";
 
-const clip = (value: unknown, max: number) => (typeof value === "string" && value ? value.slice(0, max) : undefined);
+const clip = (value: unknown, max: number) =>
+  typeof value === "string" && value ? value.slice(0, max) : undefined;
 
 export const Route = createFileRoute("/_authenticated/progress")({
   validateSearch: (s: Record<string, unknown>): { subject?: string; topic?: string } => {
@@ -19,7 +20,10 @@ export const Route = createFileRoute("/_authenticated/progress")({
       { title: "Your progress — Study AI" },
       { name: "description", content: "See how each topic you have taught has gone over time." },
       { property: "og:title", content: "Your progress — Study AI" },
-      { property: "og:description", content: "See how each topic you have taught has gone over time." },
+      {
+        property: "og:description",
+        content: "See how each topic you have taught has gone over time.",
+      },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
       { name: "robots", content: "noindex" },
@@ -28,18 +32,43 @@ export const Route = createFileRoute("/_authenticated/progress")({
   loader: ({ context, deps }) =>
     Promise.all([
       context.queryClient.ensureQueryData(topicsQuery),
-      deps.subject && deps.topic ? context.queryClient.ensureQueryData(topicProgressQuery(deps.subject, deps.topic)) : null,
+      deps.subject && deps.topic
+        ? context.queryClient.ensureQueryData(topicProgressQuery(deps.subject, deps.topic))
+        : null,
     ]).then(() => null),
   errorComponent: ({ reset }) => <PageError reset={reset} />,
   notFoundComponent: PageMissing,
   component: ProgressPage,
 });
 
-const STATUS: Record<BeliefStatus, { label: string; short: string; className: string; bar: string }> = {
-  understood: { label: "Understood", short: "Understood", className: "bg-success-soft text-success border-success", bar: "bg-success" },
-  partial: { label: "Partly understood", short: "Partly", className: "bg-warning-soft text-warning border-warning", bar: "bg-warning" },
-  misconception: { label: "Possible misconception", short: "Misconception", className: "bg-danger-soft text-destructive border-destructive", bar: "bg-destructive" },
-  unknown: { label: "Not explained", short: "Not explained", className: "bg-muted text-muted-foreground border-input", bar: "bg-muted-foreground" },
+const STATUS: Record<
+  BeliefStatus,
+  { label: string; short: string; className: string; bar: string }
+> = {
+  understood: {
+    label: "Understood",
+    short: "Understood",
+    className: "bg-success-soft text-success border-success",
+    bar: "bg-success",
+  },
+  partial: {
+    label: "Partly understood",
+    short: "Partly",
+    className: "bg-warning-soft text-warning border-warning",
+    bar: "bg-warning",
+  },
+  misconception: {
+    label: "Possible misconception",
+    short: "Misconception",
+    className: "bg-danger-soft text-destructive border-destructive",
+    bar: "bg-destructive",
+  },
+  unknown: {
+    label: "Not explained",
+    short: "Not explained",
+    className: "bg-muted text-muted-foreground border-input",
+    bar: "bg-muted-foreground",
+  },
 };
 const ORDER: BeliefStatus[] = ["understood", "partial", "misconception", "unknown"];
 
@@ -53,8 +82,8 @@ function ProgressPage() {
       <header className="space-y-2">
         <h1 className="text-3xl font-semibold">Your progress</h1>
         <p className="text-muted-foreground">
-          Choose a topic to see how your sessions on it have gone. Everything here comes from your reports and
-          exams, so it only counts finished sessions.
+          Choose a topic to see how your sessions on it have gone. Everything here comes from your
+          reports and exams, so it only counts finished sessions.
         </p>
       </header>
 
@@ -64,8 +93,11 @@ function ProgressPage() {
         </h2>
         {topics.length === 0 ? (
           <p className="text-muted-foreground">
-            Nothing yet. <Link to="/home" className="font-bold underline underline-offset-4">Start a session</Link> and
-            finish it to see your progress here.
+            Nothing yet.{" "}
+            <Link to="/home" className="font-bold underline underline-offset-4">
+              Start a session
+            </Link>{" "}
+            and finish it to see your progress here.
           </p>
         ) : (
           <ul className="divide-y divide-border rounded-lg border border-border bg-card">
@@ -87,7 +119,9 @@ function ProgressPage() {
                         {t.lastSessionAt && ` · last on ${formatDate(t.lastSessionAt)}`}
                       </span>
                     </span>
-                    <span className="text-sm font-bold underline underline-offset-4">{current ? "Showing" : "View"}</span>
+                    <span className="text-sm font-bold underline underline-offset-4">
+                      {current ? "Showing" : "View"}
+                    </span>
                   </Link>
                 </li>
               );
@@ -96,7 +130,13 @@ function ProgressPage() {
         )}
       </section>
 
-      {selected && <TopicDetail subjectKey={selected.subjectKey} topicKey={selected.topicKey} title={selected.topic} />}
+      {selected && (
+        <TopicDetail
+          subjectKey={selected.subjectKey}
+          topicKey={selected.topicKey}
+          title={selected.topic}
+        />
+      )}
     </div>
   );
 }
@@ -110,7 +150,9 @@ function TopicDetail(props: { subjectKey: string; topicKey: string; title: strin
         <h2 id="detail-heading" className="text-2xl font-semibold break-words">
           {props.title}
         </h2>
-        <p className="text-muted-foreground">No session on this topic has been finished yet, so there is no report to draw on.</p>
+        <p className="text-muted-foreground">
+          No session on this topic has been finished yet, so there is no report to draw on.
+        </p>
       </section>
     );
   }
@@ -135,10 +177,18 @@ function TopicDetail(props: { subjectKey: string; topicKey: string; title: strin
           <table className="w-full min-w-[36rem] text-left">
             <thead className="border-b border-border text-sm">
               <tr>
-                <th scope="col" className="p-3">Session</th>
-                <th scope="col" className="p-3">Concepts after the session</th>
-                <th scope="col" className="p-3">Exam score</th>
-                <th scope="col" className="p-3"><span className="sr-only">Report</span></th>
+                <th scope="col" className="p-3">
+                  Session
+                </th>
+                <th scope="col" className="p-3">
+                  Concepts after the session
+                </th>
+                <th scope="col" className="p-3">
+                  Exam score
+                </th>
+                <th scope="col" className="p-3">
+                  <span className="sr-only">Report</span>
+                </th>
               </tr>
             </thead>
             <tbody className="divide-y divide-border">
@@ -150,8 +200,18 @@ function TopicDetail(props: { subjectKey: string; topicKey: string; title: strin
                       {i + 1}. {formatDate(s.createdAt)}
                     </th>
                     <td className="p-3">
-                      <div aria-hidden="true" className="flex h-3 w-full overflow-hidden rounded-full border border-input bg-muted">
-                        {total > 0 && ORDER.map((k) => <div key={k} className={STATUS[k].bar} style={{ width: `${(s.counts[k] / total) * 100}%` }} />)}
+                      <div
+                        aria-hidden="true"
+                        className="flex h-3 w-full overflow-hidden rounded-full border border-input bg-muted"
+                      >
+                        {total > 0 &&
+                          ORDER.map((k) => (
+                            <div
+                              key={k}
+                              className={STATUS[k].bar}
+                              style={{ width: `${(s.counts[k] / total) * 100}%` }}
+                            />
+                          ))}
                       </div>
                       <p className="mt-1 text-sm">
                         {total === 0
@@ -161,9 +221,15 @@ function TopicDetail(props: { subjectKey: string; topicKey: string; title: strin
                               .join(", ")}
                       </p>
                     </td>
-                    <td className="p-3 whitespace-nowrap">{s.examScore === null ? "No exam" : `${Math.round(s.examScore * 100)}%`}</td>
+                    <td className="p-3 whitespace-nowrap">
+                      {s.examScore === null ? "No exam" : `${Math.round(s.examScore * 100)}%`}
+                    </td>
                     <td className="p-3">
-                      <Link to="/reports/$sessionId" params={{ sessionId: s.id }} className="font-bold underline underline-offset-4">
+                      <Link
+                        to="/reports/$sessionId"
+                        params={{ sessionId: s.id }}
+                        className="font-bold underline underline-offset-4"
+                      >
                         Report<span className="sr-only"> for session {i + 1}</span>
                       </Link>
                     </td>
@@ -184,7 +250,9 @@ function TopicDetail(props: { subjectKey: string; topicKey: string; title: strin
             <table className="w-full text-left text-sm">
               <thead className="border-b border-border">
                 <tr>
-                  <th scope="col" className="p-3">Concept</th>
+                  <th scope="col" className="p-3">
+                    Concept
+                  </th>
                   {data.sessions.map((s, i) => (
                     <th key={s.id} scope="col" className="p-3 whitespace-nowrap">
                       Session {i + 1}
@@ -195,11 +263,15 @@ function TopicDetail(props: { subjectKey: string; topicKey: string; title: strin
               <tbody className="divide-y divide-border">
                 {data.concepts.map((c) => (
                   <tr key={c.label}>
-                    <th scope="row" className="min-w-40 p-3 font-bold break-words">{c.label}</th>
+                    <th scope="row" className="min-w-40 p-3 font-bold break-words">
+                      {c.label}
+                    </th>
                     {c.statuses.map((status, i) => (
                       <td key={data.sessions[i]?.id ?? i} className="p-3">
                         {status ? (
-                          <span className={`inline-block rounded-sm border px-2 py-0.5 font-bold whitespace-nowrap ${STATUS[status].className}`}>
+                          <span
+                            className={`inline-block rounded-sm border px-2 py-0.5 font-bold whitespace-nowrap ${STATUS[status].className}`}
+                          >
                             {STATUS[status].short}
                           </span>
                         ) : (
@@ -214,8 +286,8 @@ function TopicDetail(props: { subjectKey: string; topicKey: string; title: strin
           </div>
         )}
         <p className="text-sm text-muted-foreground">
-          Statuses are the evaluator’s reading of each session and can be wrong. Up to the 30 most recent finished
-          sessions on a topic are shown.
+          Statuses are the evaluator’s reading of each session and can be wrong. Up to the 30 most
+          recent finished sessions on a topic are shown.
         </p>
       </div>
     </section>

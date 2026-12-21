@@ -36,7 +36,7 @@ export function toKey(value: string): string {
 /** The live checker judges correctness, so it uses the evaluator's model. */
 export const CHECKER_MODEL = EVALUATOR_MODEL;
 /** Run the live check after every this many teacher messages. 1 = every message (costs more). */
-export const LIVE_CHECK_EVERY_TURNS = 2;
+export const LIVE_CHECK_EVERY_TURNS = 3;
 export const CHECKER_MAX_TOKENS = 500;
 /** Possible mistakes below this confidence are not shown while teaching. */
 export const LIVE_ALERT_MIN_CONFIDENCE = 0.4;
@@ -59,7 +59,13 @@ export const EXAM_SETTER_MAX_TOKENS = 1200;
 export const EXAM_ANSWER_MAX_TOKENS = 1200;
 export const EXAM_MARKER_MAX_TOKENS = 1500;
 
-export const PERSONALITY_KEYS = ["curious", "stubborn", "forgetful", "overconfident", "distracted"] as const;
+export const PERSONALITY_KEYS = [
+  "curious",
+  "stubborn",
+  "forgetful",
+  "overconfident",
+  "distracted",
+] as const;
 export type PersonalityKey = (typeof PERSONALITY_KEYS)[number];
 export const PRIOR_KNOWLEDGE_KEYS = ["none", "little", "some", "lot"] as const;
 export type PriorKnowledgeKey = (typeof PRIOR_KNOWLEDGE_KEYS)[number];

@@ -20,8 +20,20 @@ const idInput = z.object({ sessionId: z.string().uuid() });
 
 export const listSessionsFn = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d) => z.object({ page: z.number().int().min(1).max(100000).default(1), finishedOnly: z.boolean().default(false) }).parse(d))
-  .handler(async ({ context, data }) => new CloudStudyStore(context.supabase, context.userId).listSessions(data.page, data.finishedOnly));
+  .inputValidator((d) =>
+    z
+      .object({
+        page: z.number().int().min(1).max(100000).default(1),
+        finishedOnly: z.boolean().default(false),
+      })
+      .parse(d),
+  )
+  .handler(async ({ context, data }) =>
+    new CloudStudyStore(context.supabase, context.userId).listSessions(
+      data.page,
+      data.finishedOnly,
+    ),
+  );
 
 export const createSessionFn = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
@@ -79,7 +91,10 @@ export const finishSessionFn = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d) => idInput.parse(d))
   .handler(async ({ data, context }) => {
-    const result = await finishSession(new CloudStudyStore(context.supabase, context.userId), data.sessionId);
+    const result = await finishSession(
+      new CloudStudyStore(context.supabase, context.userId),
+      data.sessionId,
+    );
     return result.ok ? { ok: true as const } : { ok: false as const, error: result.error };
   });
 
@@ -101,7 +116,9 @@ export const getReportFn = createServerFn({ method: "GET" })
       report,
       exam,
       // The student's confusion after each of its replies, in order (0 to 1).
-      confusion: messages.flatMap((m) => (m.role === "student" && m.confusion !== null ? [m.confusion] : [])),
+      confusion: messages.flatMap((m) =>
+        m.role === "student" && m.confusion !== null ? [m.confusion] : [],
+      ),
       noteNames: notes.map((n) => n.name),
     };
   });
@@ -121,12 +138,26 @@ export const addNoteFn = createServerFn({ method: "POST" })
     const store = new CloudStudyStore(context.supabase, context.userId);
     const session = await store.getSession(data.sessionId);
     if (!session) return { ok: false as const, error: "This session could not be found." };
-    if (session.status === "finished") return { ok: false as const, error: "This session is finished, so notes can no longer be added." };
+    if (session.status === "finished")
+      return {
+        ok: false as const,
+        error: "This session is finished, so notes can no longer be added.",
+      };
     if ((await store.listNotes(session.id)).length >= MAX_NOTES_PER_SESSION) {
-      return { ok: false as const, error: `You can add up to ${MAX_NOTES_PER_SESSION} documents to a session.` };
+      return {
+        ok: false as const,
+        error: `You can add up to ${MAX_NOTES_PER_SESSION} documents to a session.`,
+      };
     }
-    const note = await store.addNote(session.id, { name: data.name, content: data.content.slice(0, MAX_NOTE_CHARS) });
-    return { ok: true as const, note: { id: note.id, name: note.name, charCount: note.charCount }, shortened: data.content.length > MAX_NOTE_CHARS };
+    const note = await store.addNote(session.id, {
+      name: data.name,
+      content: data.content.slice(0, MAX_NOTE_CHARS),
+    });
+    return {
+      ok: true as const,
+      note: { id: note.id, name: note.name, charCount: note.charCount },
+      shortened: data.content.length > MAX_NOTE_CHARS,
+    };
   });
 
 export const deleteNoteFn = createServerFn({ method: "POST" })
@@ -141,19 +172,31 @@ export const runExamFn = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d) => idInput.parse(d))
   .handler(async ({ data, context }) => {
-    const result = await runExam(new CloudStudyStore(context.supabase, context.userId), data.sessionId);
+    const result = await runExam(
+      new CloudStudyStore(context.supabase, context.userId),
+      data.sessionId,
+    );
     return result.ok ? { ok: true as const } : { ok: false as const, error: result.error };
   });
 
 export const listTopicsFn = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
-  .handler(async ({ context }) => new CloudStudyStore(context.supabase, context.userId).listTopics());
+  .handler(async ({ context }) =>
+    new CloudStudyStore(context.supabase, context.userId).listTopics(),
+  );
 
 export const getTopicProgressFn = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d) => z.object({ subjectKey: z.string().min(1).max(80), topicKey: z.string().min(1).max(140) }).parse(d))
+  .inputValidator((d) =>
+    z
+      .object({ subjectKey: z.string().min(1).max(80), topicKey: z.string().min(1).max(140) })
+      .parse(d),
+  )
   .handler(async ({ data, context }) => {
-    const history = await new CloudStudyStore(context.supabase, context.userId).topicHistory(data.subjectKey, data.topicKey);
+    const history = await new CloudStudyStore(context.supabase, context.userId).topicHistory(
+      data.subjectKey,
+      data.topicKey,
+    );
     return buildTopicProgress(history.sessions, history.beliefs, history.exams);
   });
 
@@ -174,7 +217,11 @@ export const updateProfileFn = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const { error } = await context.supabase
       .from("profiles")
-      .upsert({ id: context.userId, display_name: data.displayName, updated_at: new Date().toISOString() });
+      .upsert({
+        id: context.userId,
+        display_name: data.displayName,
+        updated_at: new Date().toISOString(),
+      });
     if (error) throw new Error("Could not save your name");
     return { displayName: data.displayName };
   });

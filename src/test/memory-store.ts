@@ -45,6 +45,7 @@ export class MemoryStudyStore implements StudyStore {
       summary: "",
       summarisedCount: 0,
       turnCount: 0,
+      whiteboardsUsed: 0,
       inputTokens: 0,
       outputTokens: 0,
       createdAt: new Date().toISOString(),
@@ -75,7 +76,12 @@ export class MemoryStudyStore implements StudyStore {
     this.exams = this.exams.filter((e) => e.sessionId !== id);
   }
   async getPersona(id: string): Promise<Persona | null> {
-    return { id, name: "Curious Year 10 student", description: "Curious.", priorKnowledge: "Little." };
+    return {
+      id,
+      name: "Curious Year 10 student",
+      description: "Curious.",
+      priorKnowledge: "Little.",
+    };
   }
   async listMessages(sessionId: string) {
     return this.messages.filter((m) => m.sessionId === sessionId).map((m) => ({ ...m }));
@@ -92,6 +98,10 @@ export class MemoryStudyStore implements StudyStore {
       whiteboardNote: input.whiteboardNote ?? null,
       createdAt: new Date().toISOString(),
     };
+    if (message.whiteboardNote !== null) {
+      const session = this.sessions.find((s) => s.id === sessionId);
+      if (session) session.whiteboardsUsed += 1;
+    }
     this.messages.push(message);
     return { ...message };
   }
@@ -126,7 +136,12 @@ export class MemoryStudyStore implements StudyStore {
   async addBelief(input: NewBeliefInput) {
     this.beliefs.push({ ...input, at: (this.n += 1) });
   }
-  async addConceptLink(input: { fromId: string; toId: string; sessionId: string; strength: number }) {
+  async addConceptLink(input: {
+    fromId: string;
+    toId: string;
+    sessionId: string;
+    strength: number;
+  }) {
     this.links.push(input);
   }
   async saveReport(sessionId: string, content: ReportContent): Promise<StoredReport> {
@@ -141,16 +156,29 @@ export class MemoryStudyStore implements StudyStore {
     for (const c of content.concepts) {
       const id = await this.upsertConcept(c.label, session.subject);
       ids.set(toKey(c.label), id);
-      await this.addBelief({ conceptId: id, sessionId: session.id, topicKey: session.topicKey,
-        subjectKey: session.subjectKey, statement: c.studentBelief, status: c.status, strength: c.strength });
+      await this.addBelief({
+        conceptId: id,
+        sessionId: session.id,
+        topicKey: session.topicKey,
+        subjectKey: session.subjectKey,
+        statement: c.studentBelief,
+        status: c.status,
+        strength: c.strength,
+      });
     }
     for (const l of content.links) {
-      const fromId = ids.get(toKey(l.from)); const toId = ids.get(toKey(l.to));
-      if (fromId && toId && fromId !== toId) await this.addConceptLink({ fromId, toId, sessionId: session.id, strength: l.strength });
+      const fromId = ids.get(toKey(l.from));
+      const toId = ids.get(toKey(l.to));
+      if (fromId && toId && fromId !== toId)
+        await this.addConceptLink({ fromId, toId, sessionId: session.id, strength: l.strength });
     }
     const report = await this.saveReport(session.id, content);
-    await this.updateSession(session.id, { status: "finished", finishedAt: new Date().toISOString(),
-      inputTokens: session.inputTokens, outputTokens: session.outputTokens });
+    await this.updateSession(session.id, {
+      status: "finished",
+      finishedAt: new Date().toISOString(),
+      inputTokens: session.inputTokens,
+      outputTokens: session.outputTokens,
+    });
     return report;
   }
   async getReport(sessionId: string) {
@@ -164,15 +192,29 @@ export class MemoryStudyStore implements StudyStore {
     return this.notes.filter((n) => n.sessionId === sessionId);
   }
   async addNote(sessionId: string, input: { name: string; content: string }): Promise<SessionNote> {
-    const note = { id: this.id(), sessionId, ...input, charCount: input.content.length, createdAt: new Date().toISOString() };
+    const note = {
+      id: this.id(),
+      sessionId,
+      ...input,
+      charCount: input.content.length,
+      createdAt: new Date().toISOString(),
+    };
     this.notes.push(note);
     return note;
   }
   async deleteNote(noteId: string) {
     this.notes = this.notes.filter((n) => n.id !== noteId);
   }
-  async addAlerts(sessionId: string, alerts: { description: string; confidence: number; quote: string }[]) {
-    const saved = alerts.map((a) => ({ id: this.id(), sessionId, ...a, createdAt: new Date().toISOString() }));
+  async addAlerts(
+    sessionId: string,
+    alerts: { description: string; confidence: number; quote: string }[],
+  ) {
+    const saved = alerts.map((a) => ({
+      id: this.id(),
+      sessionId,
+      ...a,
+      createdAt: new Date().toISOString(),
+    }));
     this.alerts.push(...saved);
     return saved;
   }
@@ -193,7 +235,10 @@ export class MemoryStudyStore implements StudyStore {
 export function fakeAiStream(text: string, chunkSize = 7) {
   const events: unknown[] = [{ type: "message_start", message: { usage: { input_tokens: 100 } } }];
   for (let i = 0; i < text.length; i += chunkSize) {
-    events.push({ type: "content_block_delta", delta: { type: "text_delta", text: text.slice(i, i + chunkSize) } });
+    events.push({
+      type: "content_block_delta",
+      delta: { type: "text_delta", text: text.slice(i, i + chunkSize) },
+    });
   }
   events.push({ type: "message_delta", usage: { output_tokens: 20 } });
   return {

@@ -38,7 +38,10 @@ export interface TurnInput {
 }
 
 /** Turns stored messages into the alternating user/assistant list the AI expects. */
-export function toAiMessages(messages: StudyMessage[], imageAttached = false): { role: "user" | "assistant"; content: string }[] {
+export function toAiMessages(
+  messages: StudyMessage[],
+  imageAttached = false,
+): { role: "user" | "assistant"; content: string }[] {
   const out: { role: "user" | "assistant"; content: string }[] = [];
   messages.forEach((m, i) => {
     const role = m.role === "teacher" ? "user" : "assistant";
@@ -60,9 +63,14 @@ export async function runTurn(
   emit: (event: TurnEvent) => void,
 ): Promise<void> {
   const session = await store.getSession(input.sessionId);
-  if (!session) return emit({ type: "error", message: "This session could not be found.", canRetry: false });
+  if (!session)
+    return emit({ type: "error", message: "This session could not be found.", canRetry: false });
   if (session.status === "finished") {
-    return emit({ type: "error", message: "This session is finished. Start a new one to keep teaching.", canRetry: false });
+    return emit({
+      type: "error",
+      message: "This session is finished. Start a new one to keep teaching.",
+      canRetry: false,
+    });
   }
 
   let messages = await store.listMessages(session.id);
@@ -76,7 +84,7 @@ export async function runTurn(
         canRetry: false,
       });
     }
-    if (input.whiteboard && messages.filter((m) => m.whiteboardNote !== null).length >= MAX_WHITEBOARDS_PER_SESSION) {
+    if (input.whiteboard && session.whiteboardsUsed >= MAX_WHITEBOARDS_PER_SESSION) {
       return emit({
         type: "error",
         message: `The whiteboard can be shown ${MAX_WHITEBOARDS_PER_SESSION} times in one session, and you have used them all. You can still describe it in words.`,
@@ -90,6 +98,7 @@ export async function runTurn(
       whiteboardNote: input.whiteboard ? "" : null,
     });
     turnCount += 1;
+    if (input.whiteboard) session.whiteboardsUsed += 1;
     await store.updateSession(session.id, { turnCount });
     messages = [...messages, saved];
     emit({ type: "saved", message: saved });
@@ -98,15 +107,20 @@ export async function runTurn(
   }
 
   const persona = await store.getPersona(session.personaId);
-  if (!persona) return emit({ type: "error", message: "The student could not be loaded.", canRetry: true });
+  if (!persona)
+    return emit({ type: "error", message: "The student could not be loaded.", canRetry: true });
   const beliefs = await store.listBeliefs(session.subjectKey, session.topicKey);
 
   // The picture goes with the teacher's latest message only, and only if that message showed the board.
   const boardMessage = messages.at(-1);
-  const image = input.whiteboard && boardMessage?.whiteboardNote === "" ? input.whiteboard : undefined;
+  const image =
+    input.whiteboard && boardMessage?.whiteboardNote === "" ? input.whiteboard : undefined;
 
   const system = buildStudentPrompt({ persona, session, beliefs });
-  const aiMessages: AiMessage[] = toAiMessages(messages.slice(session.summarisedCount), image !== undefined);
+  const aiMessages: AiMessage[] = toAiMessages(
+    messages.slice(session.summarisedCount),
+    image !== undefined,
+  );
   const lastAi = aiMessages.at(-1);
   if (image !== undefined && lastAi && typeof lastAi.content === "string") {
     lastAi.content = [
@@ -125,7 +139,8 @@ export async function runTurn(
     const result = await runLiveCheck(store, session, messages);
     inputTokens += result.inputTokens;
     outputTokens += result.outputTokens;
-    if (result.inputTokens || result.outputTokens) await store.updateSession(session.id, { inputTokens, outputTokens });
+    if (result.inputTokens || result.outputTokens)
+      await store.updateSession(session.id, { inputTokens, outputTokens });
     if (result.alerts.length) emit({ type: "alerts", alerts: result.alerts });
   };
   let parsed: ReturnType<typeof parseStudentResponse> | undefined;
@@ -165,7 +180,8 @@ export async function runTurn(
     await liveCheck();
     return emit({
       type: "error",
-      message: "The student's reply did not come through properly. Your message is saved. Please try again.",
+      message:
+        "The student's reply did not come through properly. Your message is saved. Please try again.",
       canRetry: true,
     });
   }
@@ -217,7 +233,10 @@ export async function summariseOlderTurns(
     messages: [
       {
         role: "user",
-        content: buildSummariserInput(session.summary, messages.slice(session.summarisedCount, cut)),
+        content: buildSummariserInput(
+          session.summary,
+          messages.slice(session.summarisedCount, cut),
+        ),
       },
     ],
     maxTokens: SUMMARY_MAX_TOKENS,

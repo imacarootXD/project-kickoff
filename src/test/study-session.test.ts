@@ -24,21 +24,44 @@ const reportJson = JSON.stringify({
   summary: "Diffusion was explained clearly; osmosis was left unclear.",
   overallConfidence: 0.7,
   concepts: [
-    { label: "Diffusion", status: "understood", studentBelief: "You told me particles spread from high to low concentration.", strength: 0.8, evidence: "particles spread out" },
-    { label: "Osmosis", status: "misconception", studentBelief: "You told me osmosis is diffusion of salt.", strength: 0.5, evidence: "Osmosis is salt moving." },
+    {
+      label: "Diffusion",
+      status: "understood",
+      studentBelief: "You told me particles spread from high to low concentration.",
+      strength: 0.8,
+      evidence: "particles spread out",
+    },
+    {
+      label: "Osmosis",
+      status: "misconception",
+      studentBelief: "You told me osmosis is diffusion of salt.",
+      strength: 0.5,
+      evidence: "Osmosis is salt moving.",
+    },
   ],
   gaps: {
     unansweredQuestions: [{ question: "What is a membrane?", quote: "What is a membrane?" }],
     skippedPrerequisites: [{ prerequisite: "Particle model", why: "Needed to picture movement." }],
   },
-  misconceptions: [{ description: "Osmosis is the movement of water, not salt.", confidence: 0.8, quote: "Osmosis is salt moving." }],
-  suggestions: ["Explain what a partially permeable membrane is.", "Revisit osmosis as water movement."],
+  misconceptions: [
+    {
+      description: "Osmosis is the movement of water, not salt.",
+      confidence: 0.8,
+      quote: "Osmosis is salt moving.",
+    },
+  ],
+  suggestions: [
+    "Explain what a partially permeable membrane is.",
+    "Revisit osmosis as water movement.",
+  ],
   links: [{ from: "Diffusion", to: "Osmosis", strength: 0.6 }],
 });
 
 async function teach(store: MemoryStudyStore, sessionId: string, content?: string) {
   const events: TurnEvent[] = [];
-  await runTurn(store, content === undefined ? { sessionId } : { sessionId, content }, (e) => events.push(e));
+  await runTurn(store, content === undefined ? { sessionId } : { sessionId, content }, (e) =>
+    events.push(e),
+  );
   return events;
 }
 
@@ -47,7 +70,9 @@ let sessionId: string;
 beforeEach(async () => {
   ai.mockReset();
   store = new MemoryStudyStore();
-  sessionId = (await store.createSession({ topic: "Diffusion", subject: "Biology", yearGroup: "Year 10" })).id;
+  sessionId = (
+    await store.createSession({ topic: "Diffusion", subject: "Biology", yearGroup: "Year 10" })
+  ).id;
 });
 
 describe("Teaching turn: save and restore", () => {
@@ -65,9 +90,19 @@ describe("Teaching turn: save and restore", () => {
       ["teacher", "Diffusion is particles spreading out."],
       ["student", "So particles move from crowded places to emptier ones?"],
     ]);
-    expect(restored[1]).toMatchObject({ confusion: 0.3, coachNote: "You used 'net movement' without defining it" });
-    expect(await store.getSession(sessionId)).toMatchObject({ turnCount: 1, inputTokens: 100, outputTokens: 20 });
-    expect(ai.mock.calls[0]?.[0]).toMatchObject({ model: STUDENT_MODEL, max_tokens: expect.any(Number) });
+    expect(restored[1]).toMatchObject({
+      confusion: 0.3,
+      coachNote: "You used 'net movement' without defining it",
+    });
+    expect(await store.getSession(sessionId)).toMatchObject({
+      turnCount: 1,
+      inputTokens: 100,
+      outputTokens: 20,
+    });
+    expect(ai.mock.calls[0]?.[0]).toMatchObject({
+      model: STUDENT_MODEL,
+      max_tokens: expect.any(Number),
+    });
   });
 
   it("keeps the teacher's message when the AI fails, and a retry does not duplicate it", async () => {
@@ -79,21 +114,30 @@ describe("Teaching turn: save and restore", () => {
     reply(studentJson);
     const retry = await teach(store, sessionId);
     expect(retry.some((e) => e.type === "done")).toBe(true);
-    expect((await store.listMessages(sessionId)).map((m) => m.role)).toEqual(["teacher", "student"]);
+    expect((await store.listMessages(sessionId)).map((m) => m.role)).toEqual([
+      "teacher",
+      "student",
+    ]);
     expect((await store.getSession(sessionId))?.turnCount).toBe(1);
   });
 
   it("retries once on a malformed reply, then reports a clear error", async () => {
     reply("I'm not sure what you mean");
     reply(studentJson);
-    expect((await teach(store, sessionId, "First point.")).some((e) => e.type === "done")).toBe(true);
+    expect((await teach(store, sessionId, "First point.")).some((e) => e.type === "done")).toBe(
+      true,
+    );
     expect(ai).toHaveBeenCalledTimes(2);
 
     reply("nope");
     reply('{"reply": 42}');
     const failed = await teach(store, sessionId, "Second point.");
     expect(failed.at(-1)).toMatchObject({ type: "error", canRetry: true });
-    expect((await store.listMessages(sessionId)).map((m) => m.role)).toEqual(["teacher", "student", "teacher"]);
+    expect((await store.listMessages(sessionId)).map((m) => m.role)).toEqual([
+      "teacher",
+      "student",
+      "teacher",
+    ]);
   });
 
   it(`stops at ${MAX_TURNS_PER_SESSION} turns without calling the AI`, async () => {
@@ -117,12 +161,22 @@ describe("Report generation", () => {
     const result = await finishSession(store, sessionId);
 
     expect(result.ok).toBe(true);
-    expect(ai.mock.calls[0]?.[0]).toMatchObject({ model: EVALUATOR_MODEL, max_tokens: expect.any(Number) });
+    expect(ai.mock.calls[0]?.[0]).toMatchObject({
+      model: EVALUATOR_MODEL,
+      max_tokens: expect.any(Number),
+    });
     const saved = await store.getReport(sessionId);
-    expect(saved?.content.misconceptions[0]).toMatchObject({ confidence: 0.8, quote: "Osmosis is salt moving." });
+    expect(saved?.content.misconceptions[0]).toMatchObject({
+      confidence: 0.8,
+      quote: "Osmosis is salt moving.",
+    });
     expect(saved?.content.suggestions).toHaveLength(2);
     expect((await store.getSession(sessionId))?.status).toBe("finished");
-    expect((await store.listBeliefs("biology", "diffusion")).map((b) => [b.conceptLabel, b.status]).sort()).toEqual([
+    expect(
+      (await store.listBeliefs("biology", "diffusion"))
+        .map((b) => [b.conceptLabel, b.status])
+        .sort(),
+    ).toEqual([
       ["Diffusion", "understood"],
       ["Osmosis", "misconception"],
     ]);
@@ -146,16 +200,26 @@ describe("Report generation", () => {
     reply(reportJson);
     await finishSession(store, sessionId);
 
-    const next = await store.createSession({ topic: "  diffusion ", subject: "biology", yearGroup: "Year 10" });
+    const next = await store.createSession({
+      topic: "  diffusion ",
+      subject: "biology",
+      yearGroup: "Year 10",
+    });
     reply(studentJson);
     await teach(store, next.id, "Let's recap.");
     const system = (ai.mock.calls.at(-1)?.[0] as { system: string }).system;
     expect(system).toContain("You told me osmosis is diffusion of salt.");
 
-    const other = await store.createSession({ topic: "Photosynthesis", subject: "Biology", yearGroup: "Year 10" });
+    const other = await store.createSession({
+      topic: "Photosynthesis",
+      subject: "Biology",
+      yearGroup: "Year 10",
+    });
     reply(studentJson);
     await teach(store, other.id, "Plants make food.");
-    expect((ai.mock.calls.at(-1)?.[0] as { system: string }).system).not.toContain("osmosis is diffusion of salt");
+    expect((ai.mock.calls.at(-1)?.[0] as { system: string }).system).not.toContain(
+      "osmosis is diffusion of salt",
+    );
   });
 
   it("deleting a session removes its messages, its report and the beliefs that came from it", async () => {
@@ -170,7 +234,6 @@ describe("Report generation", () => {
     expect(store.links).toHaveLength(0);
   });
 });
-
 
 describe("Summarising older turns", () => {
   it("keeps recent turns verbatim and folds older turns into a saved summary", async () => {

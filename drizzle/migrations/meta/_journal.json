@@ -22,6 +22,13 @@
       "when": 1797827708453,
       "tag": "0002_study_ai_phase2",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1797884683024,
+      "tag": "0003_protect_phase2_limits",
+      "breakpoints": true
     }
   ]
 }

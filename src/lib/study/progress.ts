@@ -51,7 +51,10 @@ export function buildTopicProgress(
     if (i === undefined || !row) continue;
     row.counts[b.status] += 1;
     const key = toKey(b.conceptLabel);
-    const concept = concepts.get(key) ?? { label: b.conceptLabel, statuses: ordered.map(() => null) };
+    const concept = concepts.get(key) ?? {
+      label: b.conceptLabel,
+      statuses: ordered.map(() => null),
+    };
     concept.statuses[i] = b.status;
     concepts.set(key, concept);
   }
