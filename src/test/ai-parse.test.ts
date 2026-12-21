@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { verifyReportEvidence } from "@/lib/ai/evidence";
 import { extractPartialReply, parseReport, parseStudentResponse } from "@/lib/ai/parse";
 
 const validStudent = {
@@ -55,6 +56,17 @@ describe("Evaluator report parsing", () => {
 
   it("accepts a valid report", () => {
     expect(parseReport(JSON.stringify(validReport)).ok).toBe(true);
+  });
+
+  it("does not present an invented quotation as transcript evidence", () => {
+    const result = parseReport(JSON.stringify(validReport));
+    if (!result.ok) throw new Error("Fixture invalid");
+    const checked = verifyReportEvidence(result.data, [{
+      id: "1", sessionId: "1", role: "teacher", content: "The particles spread out across the room.",
+      confusion: null, conceptsMentioned: [], coachNote: null, createdAt: "2026-12-20",
+    }]);
+    expect(checked.concepts[0]?.evidence).toBe("particles spread out");
+    expect(checked.misconceptions[0]?.quote).toBe("");
   });
 
   it("rejects an unknown status, a missing quote, and non-JSON", () => {

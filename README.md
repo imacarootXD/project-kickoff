@@ -51,7 +51,7 @@ You need [Bun](https://bun.sh) (or Node.js 20+ with npm).
 - If the student's reply or the report comes back in the wrong shape, the app **tries once more**, then shows a clear message. What you typed is already saved, and a **Try again** button asks for the reply without sending your message twice.
 - Finishing a session is final. To carry on, start a new session on the same topic.
 - Year groups offered: Year 7 to Year 13.
-- Fonts: Atkinson Hyperlegible (designed for readability) and Fraunces for headings, bundled with the app so nothing is fetched from a third party.
+- Fonts: Atkinson Hyperlegible (designed for readability) and Fraunces for headings, served as app assets, with no third-party font service.
 - The developer panel is a fold-out at the side of the teaching screen.
 - Phase 1 has no document uploads, so the evaluator works from the transcript and the student's earlier beliefs. The evaluator prompt already has a slot for reference notes (Phase 2).
 
@@ -62,3 +62,7 @@ You need [Bun](https://bun.sh) (or Node.js 20+ with npm).
 - Messages go to the AI service to get replies, and nowhere else.
 - Every signed-in page carries a plain note on what is stored.
 - The AI student stays on school topics, never asks for personal details, and steps out of the role-play to suggest a trusted adult or the safeguarding lead if harm or distress is mentioned.
+
+## Checks carried out
+
+21 tests pass (AI JSON parsing, save/restore, malformed replies, report generation, beliefs, deletion, older-turn summarising and route matching), with the AI SDK mocked. The running app was also tried with live AI as a temporary test user: teach, refresh and restore, finish and report, reports list, delete, sign-out, forms and 200% zoom. Google sign-in and delivery of the confirmation and password-reset emails need a real account and inbox; those have not been checked end to end.

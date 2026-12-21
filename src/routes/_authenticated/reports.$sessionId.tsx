@@ -38,7 +38,9 @@ const STATUS: Record<BeliefStatus, { label: string; className: string }> = {
 const percent = (n: number) => `${Math.round(n * 100)}%`;
 
 function Quote({ text }: { text: string }) {
-  if (!text) return null;
+  if (!text) return (
+    <p className="mt-2 text-sm text-warning">The evaluator did not provide an exact transcript quote for this point. Check it against the conversation before relying on it.</p>
+  );
   return (
     <blockquote className="mt-2 border-l-4 border-border pl-3 text-sm text-muted-foreground">
       From the session: “{text}”
@@ -121,7 +123,7 @@ function ReportPage() {
               {r.gaps.unansweredQuestions.map((q) => (
                 <li key={q.question}>
                   {q.question}
-                  <Quote text={q.quote === q.question ? "" : q.quote} />
+                  {q.quote !== q.question && <Quote text={q.quote} />}
                 </li>
               ))}
             </ul>

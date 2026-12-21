@@ -10,6 +10,7 @@ import { useSessionUser } from "@/hooks/use-session-user";
 import { supabase } from "@/integrations/supabase/client";
 
 export const Route = createFileRoute("/auth")({
+  validateSearch: (s: Record<string, unknown>): { tab?: string } => ({ ...(typeof s["tab"] === "string" ? { tab: s["tab"] } : {}) }),
   head: () => ({
     meta: [
       { title: "Sign in — Study AI" },
@@ -41,6 +42,8 @@ function NoticeBox({ notice }: { notice: Notice }) {
 
 function AuthPage() {
   const navigate = useNavigate();
+  const setTab = Route.useNavigate();
+  const { tab } = Route.useSearch();
   const { user } = useSessionUser();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -137,7 +140,10 @@ function AuthPage() {
             <h1 className="text-2xl font-semibold">Welcome to Study AI</h1>
             <GoogleButton />
             <p className="text-center text-sm text-muted-foreground">or use your email</p>
-            <Tabs defaultValue="signin" onValueChange={() => setNotice(null)}>
+            <Tabs value={tab === "signup" ? "signup" : "signin"} onValueChange={(value) => {
+              setNotice(null);
+              void setTab({ to: ".", search: { tab: value } });
+            }}>
               <TabsList className="grid h-11 w-full grid-cols-2">
                 <TabsTrigger value="signin" className="h-9">Sign in</TabsTrigger>
                 <TabsTrigger value="signup" className="h-9">Create account</TabsTrigger>

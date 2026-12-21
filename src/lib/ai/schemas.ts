@@ -59,7 +59,7 @@ export const reportSchema = z.object({
       z.object({
         description: z.string().trim().min(1).max(600),
         confidence: unit,
-        quote: z.string().trim().min(1).max(600),
+        quote: z.string().trim().max(600),
       }),
     )
     .max(20)

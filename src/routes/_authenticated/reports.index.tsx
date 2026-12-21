@@ -1,10 +1,13 @@
 import { useSuspenseQuery } from "@tanstack/react-query";
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { PageError, PageMissing } from "@/components/study/page-states";
+import { Button } from "@/components/ui/button";
 import { SessionList } from "@/components/study/session-list";
 import { sessionsQuery } from "@/lib/study/queries";
 
 export const Route = createFileRoute("/_authenticated/reports/")({
+  validateSearch: (s: Record<string, unknown>): { page?: number } => ({ ...(typeof s["page"] === "number" ? { page: Math.max(1, Math.min(100000, Math.floor(s["page"]))) } : {}) }),
+  loaderDeps: ({ search }) => ({ page: search.page ?? 1 }),
   head: () => ({
     meta: [
       { title: "Your reports — Study AI" },
@@ -16,14 +19,16 @@ export const Route = createFileRoute("/_authenticated/reports/")({
       { name: "robots", content: "noindex" },
     ],
   }),
-  loader: ({ context }) => context.queryClient.ensureQueryData(sessionsQuery).then(() => null),
+  loader: ({ context, deps }) => context.queryClient.ensureQueryData(sessionsQuery(deps.page, true)).then(() => null),
   errorComponent: ({ reset }) => <PageError reset={reset} />,
   notFoundComponent: PageMissing,
   component: Reports,
 });
 
 function Reports() {
-  const { data: sessions } = useSuspenseQuery(sessionsQuery);
+  const { page: requestedPage } = Route.useSearch();
+  const page = requestedPage ?? 1;
+  const { data: sessions } = useSuspenseQuery(sessionsQuery(page, true));
   return (
     <div className="space-y-5">
       <h1 className="text-3xl font-semibold">Your reports</h1>
@@ -35,6 +40,10 @@ function Reports() {
         sessions={sessions.filter((s) => s.status === "finished")}
         emptyText="No reports yet. Finish a session to get your first one."
       />
+        <nav aria-label="Session pages" className="mt-4 flex gap-3">
+          {page > 1 && <Button asChild variant="outline"><Link to="/reports" search={{ page: page - 1 }}>Previous page</Link></Button>}
+          {sessions.length === 20 && <Button asChild variant="outline"><Link to="/reports" search={{ page: page + 1 }}>Next page</Link></Button>}
+        </nav>
     </div>
   );
 }

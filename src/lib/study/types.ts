@@ -108,5 +108,6 @@ export interface StudyStore {
   addConceptLink(input: { fromId: string; toId: string; sessionId: string; strength: number }): Promise<void>;
 
   saveReport(sessionId: string, content: ReportContent): Promise<StoredReport>;
+  completeSession(session: StudySession, content: ReportContent): Promise<StoredReport>;
   getReport(sessionId: string): Promise<StoredReport | null>;
 }

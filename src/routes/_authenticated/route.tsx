@@ -1,3 +1,4 @@
+import { useQueryClient } from "@tanstack/react-query";
 import { createFileRoute, Link, Outlet, redirect, useNavigate } from "@tanstack/react-router";
 import { StoredNote } from "@/components/study/stored-note";
 import { Button } from "@/components/ui/button";
@@ -8,9 +9,9 @@ import { supabase } from "@/integrations/supabase/client";
 export const Route = createFileRoute("/_authenticated")({
   ssr: false,
   beforeLoad: async () => {
-    const { data } = await supabase.auth.getSession();
-    if (!data.session) throw redirect({ to: "/auth" });
-    return { userId: data.session.user.id };
+    const { data } = await supabase.auth.getUser();
+    if (!data.user) throw redirect({ to: "/auth" });
+    return { userId: data.user.id };
   },
   component: SignedInLayout,
 });
@@ -19,9 +20,12 @@ const navLink = "rounded-sm px-2 py-1 font-bold underline-offset-4 hover:underli
 
 function SignedInLayout() {
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
   const signOut = async () => {
+    await queryClient.cancelQueries();
+    queryClient.clear();
     await supabase.auth.signOut();
-    void navigate({ to: "/" });
+    void navigate({ to: "/auth", replace: true });
   };
   return (
     <div className="flex min-h-screen flex-col">

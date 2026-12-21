@@ -8,4 +8,5 @@
 - [x] Accessibility pass; "what is stored" note
 - [x] Tests: AI response parsing, session save/restore, report generation (AI mocked), delete
 - [x] README with beginner setup steps and noted defaults
-- [ ] Check the whole flow in the running app (sign in, teach, finish, report, delete)
+- [x] Check teaching, refresh/restore, finish, reports list, delete, sign-out, forms and 200% zoom in the running app as a temporary test user
+- [ ] Owner to try Google sign-in and confirm an email account; these need a real account and inbox

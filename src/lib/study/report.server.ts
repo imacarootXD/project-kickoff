@@ -1,7 +1,8 @@
 import { describeAiError, runAiText } from "@/lib/ai/client.server";
+import { verifyReportEvidence } from "@/lib/ai/evidence";
 import { parseReport } from "@/lib/ai/parse";
 import { buildEvaluatorInput, EVALUATOR_SYSTEM } from "@/lib/ai/prompts/evaluator";
-import { EVALUATOR_MAX_TOKENS, EVALUATOR_MODEL, toKey } from "./config";
+import { EVALUATOR_MAX_TOKENS, EVALUATOR_MODEL } from "./config";
 import type { StoredReport, StudyStore } from "./types";
 
 export type FinishResult = { ok: true; report: StoredReport } | { ok: false; error: string };
@@ -53,37 +54,7 @@ export async function finishSession(store: StudyStore, sessionId: string): Promi
     };
   }
 
-  const content = parsed.data;
-  const report = await store.saveReport(sessionId, content);
-
-  // Update the knowledge model from the evaluator's output.
-  const conceptIds = new Map<string, string>();
-  for (const concept of content.concepts) {
-    const conceptId = await store.upsertConcept(concept.label, session.subject);
-    conceptIds.set(toKey(concept.label), conceptId);
-    await store.addBelief({
-      conceptId,
-      sessionId,
-      topicKey: session.topicKey,
-      subjectKey: session.subjectKey,
-      statement: concept.studentBelief,
-      status: concept.status,
-      strength: concept.strength,
-    });
-  }
-  for (const link of content.links) {
-    const fromId = conceptIds.get(toKey(link.from));
-    const toId = conceptIds.get(toKey(link.to));
-    if (fromId && toId && fromId !== toId) {
-      await store.addConceptLink({ fromId, toId, sessionId, strength: link.strength });
-    }
-  }
-
-  await store.updateSession(sessionId, {
-    status: "finished",
-    finishedAt: new Date().toISOString(),
-    inputTokens,
-    outputTokens,
-  });
+  const content = verifyReportEvidence(parsed.data, messages);
+  const report = await store.completeSession({ ...session, inputTokens, outputTokens }, content);
   return { ok: true, report };
 }

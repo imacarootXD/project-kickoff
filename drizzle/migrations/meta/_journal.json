@@ -8,6 +8,13 @@
       "when": 1797808335487,
       "tag": "0000_study_ai_phase1",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1797812233629,
+      "tag": "0001_atomic_report_save",
+      "breakpoints": true
     }
   ]
 }

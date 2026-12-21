@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { streamMessage } from "@lovable.dev/ai-gateway";
 import { MAX_TURNS_PER_SESSION, EVALUATOR_MODEL, STUDENT_MODEL } from "@/lib/study/config";
 import { finishSession } from "@/lib/study/report.server";
-import { runTurn, type TurnEvent } from "@/lib/study/turn.server";
+import { summariseOlderTurns, runTurn, type TurnEvent } from "@/lib/study/turn.server";
 import { fakeAiStream, MemoryStudyStore } from "./memory-store";
 
 vi.mock("@lovable.dev/ai-gateway", () => ({
@@ -25,13 +25,13 @@ const reportJson = JSON.stringify({
   overallConfidence: 0.7,
   concepts: [
     { label: "Diffusion", status: "understood", studentBelief: "You told me particles spread from high to low concentration.", strength: 0.8, evidence: "particles spread out" },
-    { label: "Osmosis", status: "misconception", studentBelief: "You told me osmosis is diffusion of salt.", strength: 0.5, evidence: "osmosis is salt moving" },
+    { label: "Osmosis", status: "misconception", studentBelief: "You told me osmosis is diffusion of salt.", strength: 0.5, evidence: "Osmosis is salt moving." },
   ],
   gaps: {
     unansweredQuestions: [{ question: "What is a membrane?", quote: "What is a membrane?" }],
     skippedPrerequisites: [{ prerequisite: "Particle model", why: "Needed to picture movement." }],
   },
-  misconceptions: [{ description: "Osmosis is the movement of water, not salt.", confidence: 0.8, quote: "osmosis is salt moving" }],
+  misconceptions: [{ description: "Osmosis is the movement of water, not salt.", confidence: 0.8, quote: "Osmosis is salt moving." }],
   suggestions: ["Explain what a partially permeable membrane is.", "Revisit osmosis as water movement."],
   links: [{ from: "Diffusion", to: "Osmosis", strength: 0.6 }],
 });
@@ -119,7 +119,7 @@ describe("Report generation", () => {
     expect(result.ok).toBe(true);
     expect(ai.mock.calls[0]?.[0]).toMatchObject({ model: EVALUATOR_MODEL, max_tokens: expect.any(Number) });
     const saved = await store.getReport(sessionId);
-    expect(saved?.content.misconceptions[0]).toMatchObject({ confidence: 0.8, quote: "osmosis is salt moving" });
+    expect(saved?.content.misconceptions[0]).toMatchObject({ confidence: 0.8, quote: "Osmosis is salt moving." });
     expect(saved?.content.suggestions).toHaveLength(2);
     expect((await store.getSession(sessionId))?.status).toBe("finished");
     expect((await store.listBeliefs("biology", "diffusion")).map((b) => [b.conceptLabel, b.status]).sort()).toEqual([
@@ -168,5 +168,23 @@ describe("Report generation", () => {
     expect(await store.getReport(sessionId)).toBeNull();
     expect(await store.listBeliefs("biology", "diffusion")).toHaveLength(0);
     expect(store.links).toHaveLength(0);
+  });
+});
+
+
+describe("Summarising older turns", () => {
+  it("keeps recent turns verbatim and folds older turns into a saved summary", async () => {
+    for (let i = 0; i < 8; i += 1) {
+      await store.addMessage(sessionId, { role: "teacher", content: `Explanation ${i}` });
+      await store.addMessage(sessionId, { role: "student", content: `Question ${i}` });
+    }
+    const session = await store.getSession(sessionId);
+    if (!session) throw new Error("Fixture missing");
+    reply("The teacher explained the first four ideas. The student asked for examples.");
+    const current = await summariseOlderTurns(store, session, await store.listMessages(sessionId));
+    expect(current.summarisedCount).toBe(8);
+    expect(current.summary).toContain("first four ideas");
+    expect((await store.listMessages(sessionId)).length).toBe(16);
+    expect(await store.getSession(sessionId)).toMatchObject({ summarisedCount: 8 });
   });
 });

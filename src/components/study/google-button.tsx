@@ -6,9 +6,12 @@ export function GoogleButton() {
   const [busy, setBusy] = useState(false);
   const signIn = async () => {
     setBusy(true);
-    const result = await lovable.auth.signInWithOAuth("google", { redirect_uri: window.location.origin });
-    if (result.error) {
+    try {
+      const result = await lovable.auth.signInWithOAuth("google", { redirect_uri: window.location.origin });
+      if (result.error) toast.error("Google sign-in did not work. Please try again.");
+    } catch {
       toast.error("Google sign-in did not work. Please try again.");
+    } finally {
       setBusy(false);
     }
   };
@@ -17,7 +20,7 @@ export function GoogleButton() {
       type="button"
       onClick={signIn}
       disabled={busy}
-      className="inline-flex h-11 w-full items-center justify-center rounded-md border border-[#747775] bg-[#FFFFFF] pr-3 pl-3 text-sm font-medium text-[#1F1F1F] disabled:opacity-60"
+      className="inline-flex h-11 w-full items-center justify-center rounded-md border border-google-border bg-google-background pr-3 pl-3 text-sm font-medium text-google-foreground disabled:opacity-60"
     >
       <svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="18" height="18" className="mr-2.5 shrink-0">
         <path fill="#4285F4" d="M23.49 12.27c0-.79-.07-1.54-.19-2.27H12v4.51h6.47c-.29 1.48-1.14 2.73-2.4 3.58v3h3.86c2.26-2.09 3.56-5.17 3.56-8.82z" />

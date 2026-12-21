@@ -8,9 +8,10 @@
 @import "tailwindcss" source(none);
 @source "../src";
 @import "tw-animate-css";
-@import "@fontsource/atkinson-hyperlegible/400.css";
-@import "@fontsource/atkinson-hyperlegible/700.css";
-@import "@fontsource-variable/fraunces";
+
+@font-face { font-family: "Atkinson Hyperlegible"; font-weight: 400; font-style: normal; font-display: swap; src: url("/__l5e/assets-v1/e57d3bfa-5de9-4214-b0e8-8ec6e1f92645/atkinson-regular.woff2") format("woff2"); }
+@font-face { font-family: "Atkinson Hyperlegible"; font-weight: 700; font-style: normal; font-display: swap; src: url("/__l5e/assets-v1/66b69848-daf0-41d5-ab60-971bd81f02ae/atkinson-bold.woff2") format("woff2"); }
+@font-face { font-family: "Fraunces Variable"; font-weight: 100 900; font-style: normal; font-display: swap; src: url("/__l5e/assets-v1/0857229e-6f82-4044-a73d-11b0aaeaaa8b/fraunces.woff2") format("woff2"); }
 
 @custom-variant dark (&:is(.dark *));
 
@@ -61,6 +62,9 @@
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);
+  --color-google-background: var(--google-background);
+  --color-google-foreground: var(--google-foreground);
+  --color-google-border: var(--google-border);
   --color-success: var(--success);
   --color-success-soft: var(--success-soft);
   --color-warning: var(--warning);
@@ -86,6 +90,9 @@
 }
 
 :root {
+  --google-background: oklch(1 0 0);
+  --google-foreground: oklch(0.239 0 0);
+  --google-border: oklch(0.565 0.004 160);
   --radius: 0.5rem;
   /* Warm exercise-book paper with deep ink blue and a highlighter amber. */
   --background: oklch(0.975 0.012 85);

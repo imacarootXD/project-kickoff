@@ -9,7 +9,8 @@ const idInput = z.object({ sessionId: z.string().uuid() });
 
 export const listSessionsFn = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
-  .handler(async ({ context }) => new CloudStudyStore(context.supabase, context.userId).listSessions());
+  .inputValidator((d) => z.object({ page: z.number().int().min(1).max(100000).default(1), finishedOnly: z.boolean().default(false) }).parse(d))
+  .handler(async ({ context, data }) => new CloudStudyStore(context.supabase, context.userId).listSessions(data.page, data.finishedOnly));
 
 export const createSessionFn = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])

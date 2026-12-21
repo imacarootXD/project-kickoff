@@ -122,6 +122,25 @@ export class MemoryStudyStore implements StudyStore {
     this.reports.push(report);
     return report;
   }
+  async completeSession(session: StudySession, content: ReportContent): Promise<StoredReport> {
+    const existing = await this.getReport(session.id);
+    if (existing) return existing;
+    const ids = new Map<string, string>();
+    for (const c of content.concepts) {
+      const id = await this.upsertConcept(c.label, session.subject);
+      ids.set(toKey(c.label), id);
+      await this.addBelief({ conceptId: id, sessionId: session.id, topicKey: session.topicKey,
+        subjectKey: session.subjectKey, statement: c.studentBelief, status: c.status, strength: c.strength });
+    }
+    for (const l of content.links) {
+      const fromId = ids.get(toKey(l.from)); const toId = ids.get(toKey(l.to));
+      if (fromId && toId && fromId !== toId) await this.addConceptLink({ fromId, toId, sessionId: session.id, strength: l.strength });
+    }
+    const report = await this.saveReport(session.id, content);
+    await this.updateSession(session.id, { status: "finished", finishedAt: new Date().toISOString(),
+      inputTokens: session.inputTokens, outputTokens: session.outputTokens });
+    return report;
+  }
   async getReport(sessionId: string) {
     return this.reports.find((r) => r.sessionId === sessionId) ?? null;
   }

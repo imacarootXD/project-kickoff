@@ -361,7 +361,15 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
-      [_ in never]: never
+      complete_study_session: {
+        Args: {
+          p_input_tokens: number
+          p_output_tokens: number
+          p_report: Json
+          p_session_id: string
+        }
+        Returns: undefined
+      }
     }
     Enums: {
       [_ in never]: never

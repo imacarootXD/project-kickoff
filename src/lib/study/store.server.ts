@@ -91,15 +91,19 @@ export class CloudStudyStore implements StudyStore {
     return data ? toSession(data) : null;
   }
 
-  async listSessions(): Promise<StudySession[]> {
-    const { data, error } = await this.db
-      .from("sessions")
-      .select()
-      .order("created_at", { ascending: false })
-      .order("id")
-      .limit(200);
-    fail(error);
-    return (data ?? []).map(toSession);
+  async listSessions(page = 1, finishedOnly = false): Promise<StudySession[]> {
+    const start = (Math.max(1, Math.floor(page)) - 1) * 20;
+    const rows: Tables<"sessions">[] = [];
+    // Fill a screenful even if the service's row cap is lower than 20.
+    while (rows.length < 20) {
+      let query = this.db.from("sessions").select().order("created_at", { ascending: false }).order("id");
+      if (finishedOnly) query = query.eq("status", "finished");
+      const { data, error } = await query.range(start + rows.length, start + 19);
+      fail(error);
+      if (!data?.length) break;
+      rows.push(...data);
+    }
+    return rows.map(toSession);
   }
 
   async updateSession(id: string, patch: SessionPatch): Promise<void> {
@@ -240,6 +244,19 @@ export class CloudStudyStore implements StudyStore {
       .single();
     fail(error);
     return { sessionId, content, createdAt: data!.created_at };
+  }
+
+  async completeSession(session: StudySession, content: ReportContent): Promise<StoredReport> {
+    const { error } = await this.db.rpc("complete_study_session", {
+      p_session_id: session.id,
+      p_report: content,
+      p_input_tokens: session.inputTokens,
+      p_output_tokens: session.outputTokens,
+    });
+    fail(error);
+    const report = await this.getReport(session.id);
+    if (!report) throw new Error("Report could not be saved");
+    return report;
   }
 
   async getReport(sessionId: string): Promise<StoredReport | null> {

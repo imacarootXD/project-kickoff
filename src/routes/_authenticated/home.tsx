@@ -1,5 +1,5 @@
 import { useMutation, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
-import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useState, type FormEvent } from "react";
 import { toast } from "sonner";
@@ -14,6 +14,8 @@ import { profileQuery, sessionsQuery } from "@/lib/study/queries";
 import { createSessionFn, updateProfileFn } from "@/lib/study/sessions.functions";
 
 export const Route = createFileRoute("/_authenticated/home")({
+  validateSearch: (s: Record<string, unknown>): { page?: number } => ({ ...(typeof s["page"] === "number" ? { page: Math.max(1, Math.min(100000, Math.floor(s["page"]))) } : {}) }),
+  loaderDeps: ({ search }) => ({ page: search.page ?? 1 }),
   head: () => ({
     meta: [
       { title: "Your sessions — Study AI" },
@@ -25,9 +27,9 @@ export const Route = createFileRoute("/_authenticated/home")({
       { name: "robots", content: "noindex" },
     ],
   }),
-  loader: ({ context }) =>
+  loader: ({ context, deps }) =>
     Promise.all([
-      context.queryClient.ensureQueryData(sessionsQuery),
+      context.queryClient.ensureQueryData(sessionsQuery(deps.page, false)),
       context.queryClient.ensureQueryData(profileQuery),
     ]).then(() => null),
   errorComponent: ({ reset }) => <PageError reset={reset} />,
@@ -65,7 +67,9 @@ function NameForm() {
 
 function Home() {
   const navigate = useNavigate();
-  const { data: sessions } = useSuspenseQuery(sessionsQuery);
+  const { page: requestedPage } = Route.useSearch();
+  const page = requestedPage ?? 1;
+  const { data: sessions } = useSuspenseQuery(sessionsQuery(page, false));
   const { data: profile } = useSuspenseQuery(profileQuery);
   const create = useServerFn(createSessionFn);
   const [topic, setTopic] = useState("");
@@ -133,7 +137,12 @@ function Home() {
         <h2 id="past-sessions" className="text-xl font-semibold">
           Your sessions
         </h2>
-        <SessionList sessions={sessions} emptyText="No sessions yet. Start your first one above." />
+        <SessionList sessions={sessions} emptyText={page === 1 ? "No sessions yet. Start your first one above." : "No more sessions."} />
+        <nav aria-label="Session pages" className="mt-4 flex gap-3">
+          {page > 1 && <Button asChild variant="outline"><Link to="/home" search={{ page: page - 1 }}>Previous page</Link></Button>}
+          {sessions.length === 20 && <Button asChild variant="outline"><Link to="/home" search={{ page: page + 1 }}>Next page</Link></Button>}
+        </nav>
+
       </section>
     </div>
   );
